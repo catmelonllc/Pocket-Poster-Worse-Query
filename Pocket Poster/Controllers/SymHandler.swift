@@ -62,7 +62,7 @@ class SymHandler {
 
     static func getDescriptorsURL(appHash: String, ext: String) -> URL {
         let extVer = getExtensionVersion()
-        return URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/\\(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\\(extVer)/Extensions/\\(ext)/descriptors", isDirectory: true)
+        return URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/\(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\(extVer)/Extensions/\(ext)/descriptors", isDirectory: true)
     }
 
     enum WorseQueryError: LocalizedError {
@@ -71,14 +71,14 @@ class SymHandler {
         var errorDescription: String? {
             switch self {
             case .extensionDenied(let code):
-                return "worse_query could not access the PosterBoard descriptors directory (error \\(code)). Check the App Group entitlement and target path."
+                return "worse_query could not access the PosterBoard descriptors directory (error \(code)). Check the App Group entitlement and target path."
             }
         }
     }
 
     static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
         // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
-        let handle = worse_query(targetURL.path as NSString, worseQueryAppGroup as NSString, false, false)
+        let handle = worse_query(targetURL.path, worseQueryAppGroup, false, false)
         guard handle >= 0 else {
             throw WorseQueryError.extensionDenied(handle)
         }
