@@ -140,7 +140,7 @@ struct SettingsView: View {
     
     func startWaitForHash() {
         checkingForHash = true
-        hashCheckTask = Task {
+        hashCheckTask = Task<Void, any Error> {
             do {
                 let detectedHash = try await Task.detached(priority: .userInitiated) {
                     try SymHandler.detectPosterBoardAppHash()
