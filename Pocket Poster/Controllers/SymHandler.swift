@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Security
 
 class SymHandler {
     // MARK: URL Getter Operations
@@ -58,7 +59,33 @@ class SymHandler {
     }
     
     // MARK: worse_query access
-    static let worseQueryAppGroup = "group.catmelonllc.Pocket-Poster-Worse-Query"
+    private static let worseQueryAppGroupPrefix = "group.catmelonllc.Pocket-Poster-Worse-Query"
+
+    /// SideStore may append the signing team's identifier to custom App Group IDs.
+    /// Read the entitlement from the installed app instead of assuming the unsuffixed
+    /// source entitlement is the identifier that was ultimately provisioned.
+    static func resolvedWorseQueryAppGroup() throws -> String {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let value = SecTaskCopyValueForEntitlement(
+                task,
+                "com.apple.security.application-groups" as CFString,
+                nil
+              ),
+              let groups = value as? [String],
+              let group = groups.first(where: {
+                  $0 == worseQueryAppGroupPrefix || $0.hasPrefix(worseQueryAppGroupPrefix + ".")
+              }) else {
+            throw WorseQueryError.appGroupEntitlementMissing
+        }
+
+        guard FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: group
+        ) != nil else {
+            throw WorseQueryError.appGroupContainerUnavailable(group)
+        }
+
+        return group
+    }
 
     static func getDescriptorsURL(appHash: String, ext: String) -> URL {
         let extVer = getExtensionVersion()
@@ -66,6 +93,8 @@ class SymHandler {
     }
 
     enum WorseQueryError: LocalizedError {
+        case appGroupEntitlementMissing
+        case appGroupContainerUnavailable(String)
         case extensionDenied(Int64)
         case pathEnumerationFailed
         case posterBoardNotFound
@@ -83,8 +112,9 @@ class SymHandler {
     }
 
     static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
+        let appGroup = try resolvedWorseQueryAppGroup()
         // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
-        let handle = worse_query(targetURL.path, worseQueryAppGroup, false, false)
+        let handle = worse_query(targetURL.path, appGroup, false, false)
         guard handle >= 0 else {
             throw WorseQueryError.extensionDenied(handle)
         }
@@ -107,9 +137,10 @@ class SymHandler {
             throw WorseQueryError.pathEnumerationFailed
         }
 
+        let appGroup = try resolvedWorseQueryAppGroup()
         var consumedAtLeastOneExtension = false
         for candidate in candidates {
-            let handle = worse_query(candidate, worseQueryAppGroup, false, false)
+            let handle = worse_query(candidate, appGroup, false, false)
             guard handle >= 0 else { continue }
             consumedAtLeastOneExtension = true
 
