@@ -57,11 +57,39 @@ class SymHandler {
         return "59"
     }
     
+    // MARK: worse_query access
+    static let worseQueryAppGroup = "group.catmelonllc.Pocket-Poster-Worse-Query"
+
+    static func getDescriptorsURL(appHash: String, ext: String) -> URL {
+        let extVer = getExtensionVersion()
+        return URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/\\(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\\(extVer)/Extensions/\\(ext)/descriptors", isDirectory: true)
+    }
+
+    enum WorseQueryError: LocalizedError {
+        case extensionDenied(Int64)
+
+        var errorDescription: String? {
+            switch self {
+            case .extensionDenied(let code):
+                return "worse_query could not access the PosterBoard descriptors directory (error \\(code)). Check the App Group entitlement and target path."
+            }
+        }
+    }
+
+    static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
+        // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
+        let handle = worse_query(targetURL.path as NSString, worseQueryAppGroup as NSString, false, false)
+        guard handle >= 0 else {
+            throw WorseQueryError.extensionDenied(handle)
+        }
+        defer { worse_query_release(handle) }
+        return try operation(targetURL)
+    }
+
     static func createDescriptorsSymlink(appHash: String, ext: String) throws -> URL {
-        // create a symlink directly to the descriptors
-        let extVer = SymHandler.getExtensionVersion()
-        print("linking to \(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\(extVer)/Extensions/\(ext)/descriptors")
-        return try createAppSymlink(for: "\(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\(extVer)/Extensions/\(ext)/descriptors")
+        // Kept for the separate legacy CarPlay/symlink path. PosterBoard writes use worse_query.
+        let target = getDescriptorsURL(appHash: appHash, ext: ext)
+        return try createSymlink(to: target.path)
     }
     
     static func cleanup() {
