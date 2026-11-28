@@ -67,11 +67,17 @@ class SymHandler {
 
     enum WorseQueryError: LocalizedError {
         case extensionDenied(Int64)
+        case pathEnumerationFailed
+        case posterBoardNotFound
 
         var errorDescription: String? {
             switch self {
             case .extensionDenied(let code):
-                return "worse_query could not access the PosterBoard descriptors directory (error \(code)). Check the App Group entitlement and target path."
+                return "worse_query could not access a container (error \(code)). Check the App Group entitlement."
+            case .pathEnumerationFailed:
+                return "pathleak could not enumerate application containers."
+            case .posterBoardNotFound:
+                return "The PosterBoard app container was not found."
             }
         }
     }
@@ -84,6 +90,43 @@ class SymHandler {
         }
         defer { worse_query_release(handle) }
         return try operation(targetURL)
+    }
+
+    static func detectPosterBoardAppHash() throws -> String {
+        let files = FileManager.default
+        let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\\(UUID().uuidString)")
+        try "worse_query".write(to: baselineURL, atomically: true, encoding: .utf8)
+        defer { try? files.removeItem(at: baselineURL) }
+
+        var baselineInfo = stat()
+        guard stat(baselineURL.path, &baselineInfo) == 0 else {
+            throw WorseQueryError.pathEnumerationFailed
+        }
+
+        guard let candidates = pathleak("/var/mobile/Containers/Data/Application", baselineInfo.st_ino) else {
+            throw WorseQueryError.pathEnumerationFailed
+        }
+
+        var consumedAtLeastOneExtension = false
+        for candidate in candidates {
+            let handle = worse_query(candidate, worseQueryAppGroup, false, false)
+            guard handle >= 0 else { continue }
+            consumedAtLeastOneExtension = true
+
+            var buffer = [CChar](repeating: 0, count: 512)
+            let length = getxattr(candidate, "com.apple.containermanager.identifier", &buffer, 511, 0, 0)
+            let bundleIdentifier = length > 0 ? String(cString: buffer) : ""
+            worse_query_release(handle)
+
+            if bundleIdentifier == "com.apple.PosterBoard" {
+                return URL(fileURLWithPath: candidate).lastPathComponent
+            }
+        }
+
+        if !consumedAtLeastOneExtension {
+            throw WorseQueryError.extensionDenied(-1)
+        }
+        throw WorseQueryError.posterBoardNotFound
     }
 
     static func cleanup() {
