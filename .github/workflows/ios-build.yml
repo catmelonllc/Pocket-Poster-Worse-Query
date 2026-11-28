@@ -10,6 +10,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -73,10 +76,13 @@ jobs:
           test -s "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa"
           unzip -l "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa" | grep -F "Payload/Pocket Poster.app/Info.plist"
 
-      - name: Upload unsigned IPA
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub pre-release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
         with:
-          name: Pocket-Poster-unsigned-IPA
-          path: Pocket-Poster-unsigned.ipa
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: build-${{ github.run_number }}
+          name: Pocket Poster test build ${{ github.run_number }}
+          prerelease: true
+          draft: false
+          generate_release_notes: true
+          files: Pocket-Poster-unsigned.ipa
