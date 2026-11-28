@@ -57,13 +57,78 @@ class SymHandler {
         return "59"
     }
     
-    static func createDescriptorsSymlink(appHash: String, ext: String) throws -> URL {
-        // create a symlink directly to the descriptors
-        let extVer = SymHandler.getExtensionVersion()
-        print("linking to \(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\(extVer)/Extensions/\(ext)/descriptors")
-        return try createAppSymlink(for: "\(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\(extVer)/Extensions/\(ext)/descriptors")
+    // MARK: worse_query access
+    static let worseQueryAppGroup = "group.catmelonllc.Pocket-Poster-Worse-Query"
+
+    static func getDescriptorsURL(appHash: String, ext: String) -> URL {
+        let extVer = getExtensionVersion()
+        return URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/\(appHash)/Library/Application Support/PRBPosterExtensionDataStore/\(extVer)/Extensions/\(ext)/descriptors", isDirectory: true)
     }
-    
+
+    enum WorseQueryError: LocalizedError {
+        case extensionDenied(Int64)
+        case pathEnumerationFailed
+        case posterBoardNotFound
+
+        var errorDescription: String? {
+            switch self {
+            case .extensionDenied(let code):
+                return "worse_query could not access a container (error \(code)). Check the App Group entitlement."
+            case .pathEnumerationFailed:
+                return "pathleak could not enumerate application containers."
+            case .posterBoardNotFound:
+                return "The PosterBoard app container was not found."
+            }
+        }
+    }
+
+    static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
+        // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
+        let handle = worse_query(targetURL.path, worseQueryAppGroup, false, false)
+        guard handle >= 0 else {
+            throw WorseQueryError.extensionDenied(handle)
+        }
+        defer { worse_query_release(handle) }
+        return try operation(targetURL)
+    }
+
+    static func detectPosterBoardAppHash() throws -> String {
+        let files = FileManager.default
+        let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\(UUID().uuidString)")
+        try "worse_query".write(to: baselineURL, atomically: true, encoding: .utf8)
+        defer { try? files.removeItem(at: baselineURL) }
+
+        var baselineInfo = stat()
+        guard stat(baselineURL.path, &baselineInfo) == 0 else {
+            throw WorseQueryError.pathEnumerationFailed
+        }
+
+        guard let candidates = pathleak("/var/mobile/Containers/Data/Application", baselineInfo.st_ino) else {
+            throw WorseQueryError.pathEnumerationFailed
+        }
+
+        var consumedAtLeastOneExtension = false
+        for candidate in candidates {
+            let handle = worse_query(candidate, worseQueryAppGroup, false, false)
+            guard handle >= 0 else { continue }
+            consumedAtLeastOneExtension = true
+
+            var buffer = [CChar](repeating: 0, count: 512)
+            let length = getxattr(candidate, "com.apple.containermanager.identifier", &buffer, 511, 0, 0)
+            let bundleIdentifier = length > 0 ? String(cString: buffer) : ""
+            worse_query_release(handle)
+
+            if bundleIdentifier == "com.apple.PosterBoard" {
+                return URL(fileURLWithPath: candidate).lastPathComponent
+            }
+        }
+
+        if !consumedAtLeastOneExtension {
+            throw WorseQueryError.extensionDenied(-1)
+        }
+        throw WorseQueryError.posterBoardNotFound
+    }
+
     static func cleanup() {
         // remove the symlink if it exists
         let symURL = getSymlinkURL()

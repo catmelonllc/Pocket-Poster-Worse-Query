@@ -24,6 +24,15 @@ Download [Nugget][NuggetGitHub] on your computer and plug in your phone.
 Community-made wallpapers can be found on the [official Cowabun.ga site][CowabungaWallpapersPage].
 <br>Join the [Cowabunga Discord Server][CowabungaDiscord] for additional help.
 
+
+## worse_query integration
+
+The PosterBoard descriptor write path now uses the `worse_query` sandbox-extension API instead of the legacy `.Trash` symlink write path. The upstream Objective-C implementation and separate `pathleak` helper are included under `Pocket Poster/Controllers/WorseQuery`.
+
+**Signing requirement:** the app must be signed with the App Group entitlement `group.catmelonllc.Pocket-Poster-Worse-Query` present in both the app's entitlements and its provisioning profile. An unsigned IPA is not sufficient. If the signing profile does not authorize this App Group, the runtime access call will fail with `-1`. Register this App Group for the Apple Developer team used to sign the app, and ensure the final signed app keeps the entitlement.
+
+The GitHub Actions workflow performs an unsigned compile check only; it does not produce a signed, installable IPA. CarPlay continues to use the existing symlink implementation and is not changed by this integration.
+
 ## Credits
 - Translations crowdsourced using [POEditor][POEditorJoin]. Thank you everyone who assisted in the translation effort!
 - [PosterRestore][PosterRestoreDiscord] for their help with PosterBoard
