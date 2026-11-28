@@ -82,4 +82,4 @@ The GitHub Actions workflow performs an unsigned compile check only; it does not
 [SerStarsX]: https://x.com/SerStars
 [worseQueryGitHub]: https://github.com/forcequitOS/worse_query
 [badQueryGitHub]: https://github.com/forcequitOS/bad_query
-[BadPosterGitHub]: https://github.com/nxtcoreee3/Bad-Poster
+[BadPosterGitHub]: https://github.com/nxtcoreee3/Worse-Poster
