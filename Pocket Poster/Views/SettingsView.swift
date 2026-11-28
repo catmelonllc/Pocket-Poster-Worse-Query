@@ -32,23 +32,11 @@ struct SettingsView: View {
                         Spacer()
                         // Run task to check until file exists from Nugget pc over AFC
                         Button(action: {
-                            if !FileManager.default.fileExists(atPath: SymHandler.getPosterBoardHashURL().path()) {
-                                // don't show the alert because it is already there
-                                UIApplication.shared.confirmAlert(title: NSLocalizedString("Waiting for app hash...", comment: ""), body: NSLocalizedString("Connect your device to Nugget and click the \"Pocket Poster Helper\" button.", comment: ""), confirmTitle: NSLocalizedString("Cancel", comment: ""), onOK: {
-                                    cancelWaitForHash()
-                                }, noCancel: true)
-                            }
                             startWaitForHash()
                         }) {
                             Text("Detect")
                         }
                         .foregroundStyle(.green)
-                        .onChange(of: checkingForHash) { _ in
-                            if !checkingForHash {
-                                // hide ui alert
-                                UIApplication.shared.dismissAlert(animated: true)
-                            }
-                        }
                     }
                 }
             } header: {
@@ -153,36 +141,31 @@ struct SettingsView: View {
     func startWaitForHash() {
         checkingForHash = true
         hashCheckTask = Task {
-            let filePath = SymHandler.getPosterBoardHashURL()
-            while !FileManager.default.fileExists(atPath: filePath.path()) {
-                try? await Task.sleep(nanoseconds: 500_000_000) // Sleep 0.5s
-                try Task.checkCancellation()
-            }
-            
             do {
-                let contents = try String(contentsOf: filePath)
-                try? FileManager.default.removeItem(at: filePath)
+                let detectedHash = try await Task.detached(priority: .userInitiated) {
+                    try SymHandler.detectPosterBoardAppHash()
+                }.value
+
                 await MainActor.run {
-                    pbHash = contents
-                }
-                // check for carplay hash
-                if UIDevice.current.userInterfaceIdiom == .phone {
-                    let carplayPath = SymHandler.getCarPlayHashURL()
-                    if FileManager.default.fileExists(atPath: carplayPath.path()) {
-                        let carplayContents = try String(contentsOf: carplayPath)
-                        try? FileManager.default.removeItem(at: carplayPath)
-                        await MainActor.run {
-                            cpHash = carplayContents
-                        }
-                    }
+                    pbHash = detectedHash
+                    checkingForHash = false
+                    hashCheckTask = nil
+                    Haptic.shared.notify(.success)
+                    UIApplication.shared.alert(
+                        title: NSLocalizedString("PosterBoard App Hash Found", comment: ""),
+                        body: detectedHash
+                    )
                 }
             } catch {
-                print(error.localizedDescription)
-            }
-
-            await MainActor.run {
-                checkingForHash = false
-                hashCheckTask = nil
+                await MainActor.run {
+                    checkingForHash = false
+                    hashCheckTask = nil
+                    Haptic.shared.notify(.error)
+                    UIApplication.shared.alert(
+                        title: NSLocalizedString("Automatic Detection Failed", comment: ""),
+                        body: error.localizedDescription + "\\n\\nYou can still enter the app hash manually."
+                    )
+                }
             }
         }
     }
