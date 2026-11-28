@@ -30,13 +30,19 @@ struct SettingsView: View {
                     }
                     HStack {
                         Spacer()
-                        // Run task to check until file exists from Nugget pc over AFC
                         Button(action: {
                             startWaitForHash()
                         }) {
-                            Text("Detect")
+                            if checkingForHash {
+                                ProgressView()
+                                    .padding(.trailing, 4)
+                                Text("Detecting…")
+                            } else {
+                                Label("Detect On-Device", systemImage: "viewfinder")
+                            }
                         }
                         .foregroundStyle(.green)
+                        .disabled(checkingForHash)
                     }
                 }
             } header: {
@@ -139,6 +145,7 @@ struct SettingsView: View {
     }
     
     func startWaitForHash() {
+        guard !checkingForHash else { return }
         checkingForHash = true
         hashCheckTask = Task<Void, any Error> {
             do {
