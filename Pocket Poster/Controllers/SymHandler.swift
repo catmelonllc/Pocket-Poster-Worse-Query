@@ -18,7 +18,7 @@ enum DiagnosticLogStore {
         lock.lock()
         defer { lock.unlock() }
         var entries = UserDefaults.standard.stringArray(forKey: key) ?? []
-        entries.append("[\\(timestamp)] \\(message)")
+        entries.append("[\(timestamp)] \(message)")
         if entries.count > maximumEntries {
             entries.removeFirst(entries.count - maximumEntries)
         }
@@ -38,7 +38,7 @@ enum DiagnosticLogStore {
     }
 
     static func exportText() -> String {
-        entries().joined(separator: "\\n")
+        entries().joined(separator: "\n")
     }
 }
 
@@ -105,15 +105,15 @@ class SymHandler {
               let group = groups.first(where: {
                   $0 == worseQueryAppGroupPrefix || $0.hasPrefix(worseQueryAppGroupPrefix + ".")
               }) else {
-            DiagnosticLogStore.log("App Group entitlement missing. Entitlement keys: \\(entitlements.keys.sorted().joined(separator: ", ")).")
+            DiagnosticLogStore.log("App Group entitlement missing. Entitlement keys: \(entitlements.keys.sorted().joined(separator: ", ")).")
             throw WorseQueryError.appGroupEntitlementMissing
         }
-        DiagnosticLogStore.log("Found matching App Group entitlement: \\(group).")
+        DiagnosticLogStore.log("Found matching App Group entitlement: \(group).")
 
         guard FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: group
         ) != nil else {
-            DiagnosticLogStore.log("App Group container unavailable for \\(group).")
+            DiagnosticLogStore.log("App Group container unavailable for \(group).")
             throw WorseQueryError.appGroupContainerUnavailable(group)
         }
 
@@ -133,18 +133,18 @@ class SymHandler {
         do {
             executable = try Data(contentsOf: URL(fileURLWithPath: executablePath))
         } catch {
-            DiagnosticLogStore.log("Could not read the app executable: \\(error.localizedDescription)")
+            DiagnosticLogStore.log("Could not read the app executable: \(error.localizedDescription)")
             throw WorseQueryError.signedEntitlementsUnavailable
         }
 
-        DiagnosticLogStore.log("Read app executable (\\(executable.count) bytes); parsing Mach-O signature.")
+        DiagnosticLogStore.log("Read app executable (\(executable.count) bytes); parsing Mach-O signature.")
         // Current iOS device executables use the 64-bit little-endian Mach-O format.
         guard readUInt32LE(executable, at: 0) == 0xfeedfacf,
               let commandCount = readUInt32LE(executable, at: 16) else {
             DiagnosticLogStore.log("Executable is not a supported 64-bit little-endian Mach-O binary.")
             throw WorseQueryError.signedEntitlementsUnavailable
         }
-        DiagnosticLogStore.log("Mach-O load commands: \\(commandCount).")
+        DiagnosticLogStore.log("Mach-O load commands: \(commandCount).")
 
         var commandOffset = 32
         for _ in 0..<Int(commandCount) {
@@ -263,22 +263,22 @@ class SymHandler {
     }
 
     static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
-        DiagnosticLogStore.log("Requesting worse_query access for: \\(targetURL.path)")
+        DiagnosticLogStore.log("Requesting worse_query access for: \(targetURL.path)")
         let appGroup = try resolvedWorseQueryAppGroup()
         // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
         let handle = worse_query(targetURL.path, appGroup, false, false)
         guard handle >= 0 else {
-            DiagnosticLogStore.log("worse_query access denied with result \\(handle).")
+            DiagnosticLogStore.log("worse_query access denied with result \(handle).")
             throw WorseQueryError.extensionDenied(handle)
         }
-        DiagnosticLogStore.log("worse_query access granted (handle \\(handle)).")
+        DiagnosticLogStore.log("worse_query access granted (handle \(handle)).")
         defer { worse_query_release(handle) }
         return try operation(targetURL)
     }
 
     static func detectPosterBoardAppHash() throws -> String {
         DiagnosticLogStore.log("Starting PosterBoard app hash detection.")
-        DiagnosticLogStore.log("Device OS: \\(ProcessInfo.processInfo.operatingSystemVersionString)")
+        DiagnosticLogStore.log("Device OS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
         let files = FileManager.default
         let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\(UUID().uuidString)")
         try "worse_query".write(to: baselineURL, atomically: true, encoding: .utf8)
@@ -289,13 +289,13 @@ class SymHandler {
             DiagnosticLogStore.log("Could not stat the temporary baseline file.")
             throw WorseQueryError.pathEnumerationFailed
         }
-        DiagnosticLogStore.log("Created baseline file; inode: \\(baselineInfo.st_ino).")
+        DiagnosticLogStore.log("Created baseline file; inode: \(baselineInfo.st_ino).")
 
         guard let candidates = pathleak("/var/mobile/Containers/Data/Application", baselineInfo.st_ino) else {
             DiagnosticLogStore.log("pathleak returned nil while enumerating app containers.")
             throw WorseQueryError.pathEnumerationFailed
         }
-        DiagnosticLogStore.log("pathleak returned \\(candidates.count) candidate container(s).")
+        DiagnosticLogStore.log("pathleak returned \(candidates.count) candidate container(s).")
 
         let appGroup = try resolvedWorseQueryAppGroup()
         var consumedAtLeastOneExtension = false
@@ -304,7 +304,7 @@ class SymHandler {
             candidateIndex += 1
             let handle = worse_query(candidate, appGroup, false, false)
             guard handle >= 0 else {
-                DiagnosticLogStore.log("Candidate \\(candidateIndex)/\\(candidates.count): worse_query denied access (\\(handle)).")
+                DiagnosticLogStore.log("Candidate \(candidateIndex)/\(candidates.count): worse_query denied access (\(handle)).")
                 continue
             }
             consumedAtLeastOneExtension = true
@@ -313,11 +313,11 @@ class SymHandler {
             let length = getxattr(candidate, "com.apple.containermanager.identifier", &buffer, 511, 0, 0)
             let bundleIdentifier = length > 0 ? String(cString: buffer) : ""
             worse_query_release(handle)
-            DiagnosticLogStore.log("Candidate \\(candidateIndex)/\\(candidates.count): bundle ID = \\(bundleIdentifier.isEmpty ? "<unavailable>" : bundleIdentifier).")
+            DiagnosticLogStore.log("Candidate \(candidateIndex)/\(candidates.count): bundle ID = \(bundleIdentifier.isEmpty ? "<unavailable>" : bundleIdentifier).")
 
             if bundleIdentifier == "com.apple.PosterBoard" {
                 let appHash = URL(fileURLWithPath: candidate).lastPathComponent
-                DiagnosticLogStore.log("SUCCESS: PosterBoard app hash detected: \\(appHash)")
+                DiagnosticLogStore.log("SUCCESS: PosterBoard app hash detected: \(appHash)")
                 return appHash
             }
         }
