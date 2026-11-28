@@ -148,7 +148,7 @@ struct SettingsView: View {
         guard !checkingForHash else { return }
         checkingForHash = true
         DiagnosticLogStore.log("Detect On-Device tapped from Settings.")
-        DiagnosticLogStore.log("App version: \\(Bundle.main.releaseVersionNumber ?? "unknown") (build \\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown")).")
+        DiagnosticLogStore.log("App version: \(Bundle.main.releaseVersionNumber ?? "unknown") (build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown")).")
         hashCheckTask = Task<Void, any Error> {
             do {
                 let detectedHash = try await Task.detached(priority: .userInitiated) {
@@ -167,7 +167,7 @@ struct SettingsView: View {
                     )
                 }
             } catch {
-                DiagnosticLogStore.log("Detection FAILED: \\(error.localizedDescription)")
+                DiagnosticLogStore.log("Detection FAILED: \(error.localizedDescription)")
                 await MainActor.run {
                     checkingForHash = false
                     hashCheckTask = nil
