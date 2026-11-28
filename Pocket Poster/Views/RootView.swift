@@ -62,7 +62,7 @@ struct DiagnosticLogsView: View {
                 } else {
                     List {
                         Section {
-                            ForEach(Array(logs.enumerated()), id: \\.offset) { _, entry in
+                            ForEach(Array(logs.enumerated()), id: \.offset) { _, entry in
                                 Text(entry)
                                     .font(.system(.caption, design: .monospaced))
                                     .textSelection(.enabled)
@@ -70,7 +70,7 @@ struct DiagnosticLogsView: View {
                                     .padding(.vertical, 2)
                             }
                         } header: {
-                            Text("\\(logs.count) entries · Stored on this device")
+                            Text("\(logs.count) entries · Stored on this device")
                         }
                     }
                 }
