@@ -209,25 +209,21 @@ class PosterBoardManager: ObservableObject {
             extList.merge(descriptors) { (first, second) in first + second }
         }
         
-        defer {
-            SymHandler.cleanup()
-        }
-        
         for (ext, descriptorsList) in extList {
-            let _ = try SymHandler.createDescriptorsSymlink(appHash: appHash, ext: ext)
-            for descriptors in descriptorsList {
-                // create the folder
-                for descr in try FileManager.default.contentsOfDirectory(at: descriptors, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
-                    if descr.lastPathComponent != "__MACOSX" {
-                        try randomizeWallpaperId(url: descr)
-                        let newURL = SymHandler.getDocumentsDirectory().appendingPathComponent(UUID().uuidString, conformingTo: .directory)
-                        try FileManager.default.moveItem(at: descr, to: newURL)
-                        
-                        try FileManager.default.trashItem(at: newURL, resultingItemURL: nil)
+            let targetDescriptors = SymHandler.getDescriptorsURL(appHash: appHash, ext: ext)
+            try SymHandler.withWorseQueryAccess(to: targetDescriptors) { target in
+                for descriptors in descriptorsList {
+                    for descr in try FileManager.default.contentsOfDirectory(at: descriptors, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
+                        if descr.lastPathComponent != "__MACOSX" {
+                            try randomizeWallpaperId(url: descr)
+                            // The old .Trash symlink redirected this move into PosterBoard's descriptors directory.
+                            // worse_query grants direct access, so move into that directory explicitly.
+                            let destination = target.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                            try FileManager.default.moveItem(at: descr, to: destination)
+                        }
                     }
                 }
             }
-            SymHandler.cleanup()
         }
         
         // clean up all possible files
