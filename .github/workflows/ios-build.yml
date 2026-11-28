@@ -1,8 +1,9 @@
-name: iOS build check
+name: iOS build and IPA
 
 on:
   push:
     branches:
+      - main
       - feature/worse-query-integration
   pull_request:
     branches:
@@ -25,7 +26,7 @@ jobs:
             -project "Pocket Poster.xcodeproj" \
             -scheme "Pocket Poster"
 
-      - name: Compile iOS app
+      - name: Compile iOS app (Debug)
         run: |
           xcodebuild \
             -project "Pocket Poster.xcodeproj" \
@@ -35,3 +36,47 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Build iOS app (Release)
+        run: |
+          xcodebuild \
+            -project "Pocket Poster.xcodeproj" \
+            -scheme "Pocket Poster" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Prepare SideStore IPA
+        run: |
+          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Pocket Poster.app"
+          PACKAGE_DIR="$RUNNER_TEMP/ipa"
+
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
+          plutil -lint "$APP_PATH/Info.plist"
+
+          # Add an ad-hoc signature carrying the app's requested entitlements.
+          # SideStore will replace this signature with one provisioned for your Apple ID.
+          codesign --force --sign - \
+            --entitlements "Pocket Poster/Pocket Poster.entitlements" \
+            "$APP_PATH"
+          codesign --verify --strict "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH" 2>/dev/null | \
+            grep -Fq "group.catmelonllc.Pocket-Poster-Worse-Query"
+
+          mkdir -p "$PACKAGE_DIR/Payload"
+          ditto "$APP_PATH" "$PACKAGE_DIR/Payload/Pocket Poster.app"
+          (cd "$PACKAGE_DIR" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa" Payload)
+
+          test -s "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa"
+          unzip -l "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa" | grep -F "Payload/Pocket Poster.app/Info.plist"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pocket-Poster-unsigned-IPA
+          path: Pocket-Poster-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
