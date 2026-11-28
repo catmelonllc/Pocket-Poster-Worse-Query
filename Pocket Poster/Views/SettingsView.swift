@@ -163,7 +163,7 @@ struct SettingsView: View {
                     Haptic.shared.notify(.error)
                     UIApplication.shared.alert(
                         title: NSLocalizedString("Automatic Detection Failed", comment: ""),
-                        body: error.localizedDescription + "\\n\\nYou can still enter the app hash manually."
+                        body: error.localizedDescription + "\n\nYou can still enter the app hash manually."
                     )
                 }
             }
