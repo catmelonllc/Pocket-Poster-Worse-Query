@@ -58,7 +58,131 @@ class SymHandler {
     }
     
     // MARK: worse_query access
-    static let worseQueryAppGroup = "group.catmelonllc.Pocket-Poster-Worse-Query"
+    private static let worseQueryAppGroupPrefix = "group.catmelonllc.Pocket-Poster-Worse-Query"
+
+    /// SideStore may append the signing team's identifier to custom App Group IDs.
+    /// Read the signed entitlements from this app's Mach-O code signature so we use
+    /// the exact identifier authorized by the installed provisioning profile.
+    static func resolvedWorseQueryAppGroup() throws -> String {
+        let entitlements = try signedEntitlements()
+        guard let groups = entitlements["com.apple.security.application-groups"] as? [String],
+              let group = groups.first(where: {
+                  $0 == worseQueryAppGroupPrefix || $0.hasPrefix(worseQueryAppGroupPrefix + ".")
+              }) else {
+            throw WorseQueryError.appGroupEntitlementMissing
+        }
+
+        guard FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: group
+        ) != nil else {
+            throw WorseQueryError.appGroupContainerUnavailable(group)
+        }
+
+        return group
+    }
+
+    /// Extract the XML entitlements blob from the running app's Mach-O signature.
+    /// iOS does not expose the macOS SecTask entitlement API as a public API.
+    private static func signedEntitlements() throws -> [String: Any] {
+        guard let executablePath = Bundle.main.executablePath else {
+            throw WorseQueryError.signedEntitlementsUnavailable
+        }
+
+        let executable: Data
+        do {
+            executable = try Data(contentsOf: URL(fileURLWithPath: executablePath))
+        } catch {
+            throw WorseQueryError.signedEntitlementsUnavailable
+        }
+
+        // Current iOS device executables use the 64-bit little-endian Mach-O format.
+        guard readUInt32LE(executable, at: 0) == 0xfeedfacf,
+              let commandCount = readUInt32LE(executable, at: 16) else {
+            throw WorseQueryError.signedEntitlementsUnavailable
+        }
+
+        var commandOffset = 32
+        for _ in 0..<Int(commandCount) {
+            guard let command = readUInt32LE(executable, at: commandOffset),
+                  let commandSize = readUInt32LE(executable, at: commandOffset + 4),
+                  commandSize >= 8 else {
+                throw WorseQueryError.signedEntitlementsUnavailable
+            }
+
+            if command == 0x1d { // LC_CODE_SIGNATURE
+                guard let dataOffset = readUInt32LE(executable, at: commandOffset + 8),
+                      let dataSize = readUInt32LE(executable, at: commandOffset + 12) else {
+                    throw WorseQueryError.signedEntitlementsUnavailable
+                }
+
+                let start = Int(dataOffset)
+                let end = start + Int(dataSize)
+                guard start >= 0, end <= executable.count,
+                      let entitlements = entitlementsBlob(
+                        in: executable.subdata(in: start..<end)
+                      ) else {
+                    throw WorseQueryError.signedEntitlementsUnavailable
+                }
+                return entitlements
+            }
+
+            commandOffset += Int(commandSize)
+        }
+
+        throw WorseQueryError.signedEntitlementsUnavailable
+    }
+
+    private static func entitlementsBlob(in signature: Data) -> [String: Any]? {
+        // CSMAGIC_EMBEDDED_SIGNATURE and CSMAGIC_EMBEDDED_ENTITLEMENTS are big-endian.
+        guard readUInt32BE(signature, at: 0) == 0xfade0cc0,
+              let count = readUInt32BE(signature, at: 8) else {
+            return nil
+        }
+
+        for index in 0..<Int(count) {
+            let indexOffset = 12 + index * 8
+            guard let blobOffset = readUInt32BE(signature, at: indexOffset + 4) else {
+                return nil
+            }
+
+            let offset = Int(blobOffset)
+            guard readUInt32BE(signature, at: offset) == 0xfade7171,
+                  let blobLength = readUInt32BE(signature, at: offset + 4) else {
+                continue
+            }
+
+            let plistStart = offset + 8
+            let plistEnd = offset + Int(blobLength)
+            guard blobLength >= 8, plistEnd <= signature.count else {
+                return nil
+            }
+
+            let plistData = signature.subdata(in: plistStart..<plistEnd)
+            return try? PropertyListSerialization.propertyList(
+                from: plistData,
+                options: [],
+                format: nil
+            ) as? [String: Any]
+        }
+
+        return nil
+    }
+
+    private static func readUInt32LE(_ data: Data, at offset: Int) -> UInt32? {
+        guard offset >= 0, offset + 4 <= data.count else { return nil }
+        return UInt32(data[offset])
+            | (UInt32(data[offset + 1]) << 8)
+            | (UInt32(data[offset + 2]) << 16)
+            | (UInt32(data[offset + 3]) << 24)
+    }
+
+    private static func readUInt32BE(_ data: Data, at offset: Int) -> UInt32? {
+        guard offset >= 0, offset + 4 <= data.count else { return nil }
+        return (UInt32(data[offset]) << 24)
+            | (UInt32(data[offset + 1]) << 16)
+            | (UInt32(data[offset + 2]) << 8)
+            | UInt32(data[offset + 3])
+    }
 
     static func getDescriptorsURL(appHash: String, ext: String) -> URL {
         let extVer = getExtensionVersion()
@@ -66,14 +190,23 @@ class SymHandler {
     }
 
     enum WorseQueryError: LocalizedError {
+        case signedEntitlementsUnavailable
+        case appGroupEntitlementMissing
+        case appGroupContainerUnavailable(String)
         case extensionDenied(Int64)
         case pathEnumerationFailed
         case posterBoardNotFound
 
         var errorDescription: String? {
             switch self {
+            case .signedEntitlementsUnavailable:
+                return "Pocket Poster could not read its signed App Group entitlements from the installed app binary."
+            case .appGroupEntitlementMissing:
+                return "The installed app does not have the Pocket Poster worse_query App Group entitlement. Re-sign it with a provisioning method that preserves and provisions App Groups (for example, SideStore)."
+            case .appGroupContainerUnavailable(let group):
+                return "The signed App Group '\(group)' is not available to this installation. Check that the signing profile provisions this App Group."
             case .extensionDenied(let code):
-                return "worse_query could not access a container (error \(code)). Check the App Group entitlement."
+                return "worse_query could not access a container (error \(code)). Check the App Group entitlement and provisioning profile."
             case .pathEnumerationFailed:
                 return "pathleak could not enumerate application containers."
             case .posterBoardNotFound:
@@ -83,8 +216,9 @@ class SymHandler {
     }
 
     static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
+        let appGroup = try resolvedWorseQueryAppGroup()
         // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
-        let handle = worse_query(targetURL.path, worseQueryAppGroup, false, false)
+        let handle = worse_query(targetURL.path, appGroup, false, false)
         guard handle >= 0 else {
             throw WorseQueryError.extensionDenied(handle)
         }
@@ -107,9 +241,10 @@ class SymHandler {
             throw WorseQueryError.pathEnumerationFailed
         }
 
+        let appGroup = try resolvedWorseQueryAppGroup()
         var consumedAtLeastOneExtension = false
         for candidate in candidates {
-            let handle = worse_query(candidate, worseQueryAppGroup, false, false)
+            let handle = worse_query(candidate, appGroup, false, false)
             guard handle >= 0 else { continue }
             consumedAtLeastOneExtension = true
 
