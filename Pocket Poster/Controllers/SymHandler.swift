@@ -104,9 +104,9 @@ class SymHandler {
             case .appGroupEntitlementMissing:
                 return "The installed app does not have the Pocket Poster worse_query App Group entitlement. Re-sign it with a provisioning method that preserves and provisions App Groups (for example, SideStore)."
             case .appGroupContainerUnavailable(let group):
-                return "The signed App Group '\\(group)' is not available to this installation. Check that the signing profile provisions this App Group."
+                return "The signed App Group '\(group)' is not available to this installation. Check that the signing profile provisions this App Group."
             case .extensionDenied(let code):
-                return "worse_query could not access a container (error \\(code)). Check the App Group entitlement and provisioning profile."
+                return "worse_query could not access a container (error \(code)). Check the App Group entitlement and provisioning profile."
             case .pathEnumerationFailed:
                 return "pathleak could not enumerate application containers."
             case .posterBoardNotFound:
