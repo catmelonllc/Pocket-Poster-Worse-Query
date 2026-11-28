@@ -9,10 +9,16 @@
    <img src="https://raw.githubusercontent.com/CelloSerenity/altdirect/refs/heads/main/assets/png/AltSource_White.png" width="150">
   </a>
   &nbsp;&nbsp;&nbsp;
-  <a href="https://github.com/leminlimez/Pocket-Poster/releases/latest/download/pocket_poster.ipa" target="_blank">
+  <a href="https://github.com/catmelonllc/Pocket-Poster-Worse-Query/releases" target="_blank">
    <img src="https://raw.githubusercontent.com/CelloSerenity/altdirect/refs/heads/main/assets/png/Download_White.png" width="150">
   </a>
 </div>
+
+## Download and install
+
+Download the latest **Pocket-Poster-unsigned.ipa** from the [GitHub Releases page](https://github.com/catmelonllc/Pocket-Poster-Worse-Query/releases). Each successful build from the `main` branch is published there as a GitHub pre-release.
+
+The IPA is an unsigned build package. Install it through a compatible sideloading app such as **SideStore**, which will sign and provision it for your Apple Account. Do not download the original Pocket Poster IPA from the upstream repository for this `worse_query` build.
 
 ## Choose the version for your iOS version
 
@@ -60,7 +66,7 @@ The PosterBoard descriptor write path uses the `worse_query` sandbox-extension A
 
 You do **not** need a paid Apple Developer Program membership solely for this integration when using a compatible signer such as SideStore that successfully provisions the App Group for your free Apple account. SideStore free-account signing still has Apple's normal limits and short provisioning/refresh lifetime. If the installed build does not contain an authorized App Group, the app will report that the entitlement or container is unavailable; changing the identifier in source code alone cannot grant that permission.
 
-The GitHub Actions workflow performs an unsigned compile check only; it does not produce a signed, installable IPA. CarPlay continues to use the existing symlink implementation and is not changed by this integration.
+GitHub Actions builds the app, packages the unsigned IPA, and publishes it as a GitHub pre-release when a build on `main` succeeds. CarPlay continues to use the existing symlink implementation and is not changed by this integration.
 
 ## Credits
 
