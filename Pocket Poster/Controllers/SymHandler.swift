@@ -86,12 +86,6 @@ class SymHandler {
         return try operation(targetURL)
     }
 
-    static func createDescriptorsSymlink(appHash: String, ext: String) throws -> URL {
-        // Kept for the separate legacy CarPlay/symlink path. PosterBoard writes use worse_query.
-        let target = getDescriptorsURL(appHash: appHash, ext: ext)
-        return try createSymlink(to: target.path)
-    }
-    
     static func cleanup() {
         // remove the symlink if it exists
         let symURL = getSymlinkURL()
