@@ -94,7 +94,7 @@ class SymHandler {
 
     static func detectPosterBoardAppHash() throws -> String {
         let files = FileManager.default
-        let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\\(UUID().uuidString)")
+        let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\(UUID().uuidString)")
         try "worse_query".write(to: baselineURL, atomically: true, encoding: .utf8)
         defer { try? files.removeItem(at: baselineURL) }
 
