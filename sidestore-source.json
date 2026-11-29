@@ -1,0 +1,23 @@
+{
+  "name": "Worse Poster",
+  "identifier": "com.catmelonllc.worseposter.source",
+  "sourceURL": "https://raw.githubusercontent.com/catmelonllc/Worse_Poster/sidestore-source/sidestore-source.json",
+  "apps": [
+    {
+      "name": "Worse Poster",
+      "bundleIdentifier": "com.lemin.Pocket-Poster",
+      "developerName": "Worse Poster Contributors",
+      "localizedDescription": "Apply custom PosterBoard wallpapers on supported iOS versions using worse_query. This is not a jailbreak. Install with SideStore; the unsigned IPA is signed for your Apple Account by SideStore.",
+      "iconURL": "https://raw.githubusercontent.com/catmelonllc/Worse_Poster/main/Pocket%20Poster/Assets.xcassets/AppIcon.appiconset/pocket_poster.png",
+      "versions": [
+        {
+          "version": "3.0",
+          "date": "2026-11-29",
+          "downloadURL": "https://github.com/catmelonllc/Worse_Poster/releases/download/build-40/Worse-Poster-unsigned.ipa",
+          "size": 13921364,
+          "localizedDescription": "Worse Poster build 40. Initial SideStore source release."
+        }
+      ]
+    }
+  ]
+}
