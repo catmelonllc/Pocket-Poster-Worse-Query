@@ -23,7 +23,7 @@
      along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#import <Foundation/Foundation.h>
+#import "pathleak.h"
 #include <sys/fsgetpath.h>
 #include <sys/mount.h>
 
