@@ -43,8 +43,7 @@ struct ContentView: View {
                     }) {
                         Label("Select Tendies", systemImage: "document.circle")
                     }
-                    .buttonStyle(TintedButton(color: .green, fullwidth: true))
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .buttonStyle(TintedButton(color: .green, fullwidth: true, minHeight: 50)) 
                 }
                 .listRowInsets(EdgeInsets())
                 .padding(.horizontal, 2)
@@ -100,8 +99,7 @@ struct ContentView: View {
                                 }) {
                                     Label("Apply", systemImage: "checkmark.circle")
                                 }
-                                .buttonStyle(TintedButton(color: .blue, fullwidth: true))
-                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .buttonStyle(TintedButton(color: .blue, fullwidth: true, minHeight: 50)) 
                             }
                             Button(action: {
                                 if #available(iOS 18.0, *) {
@@ -122,8 +120,7 @@ struct ContentView: View {
                             }) {
                                 Label("Reset Collections", systemImage: "arrow.clockwise.circle")
                             }
-                            .buttonStyle(TintedButton(color: .red, fullwidth: true))
-                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .buttonStyle(TintedButton(color: .red, fullwidth: true, minHeight: 50)) 
 
                             Button(action: {
                                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -131,8 +128,7 @@ struct ContentView: View {
                             }) {
                                 Label("Respring", systemImage: "arrow.clockwise")
                             }
-                            .buttonStyle(TintedButton(color: .gray, fullwidth: true))
-                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .buttonStyle(TintedButton(color: .gray, fullwidth: true, minHeight: 50)) 
                             .alert("Run Erosion respring?", isPresented: $showingRespringWarning) {
                                 Button("Start Respring", role: .destructive) {
                                     // Start the in-app WKWebView directly after the single confirmation.
