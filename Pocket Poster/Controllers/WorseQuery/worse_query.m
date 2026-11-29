@@ -144,6 +144,8 @@ static BOOL wq_begin_livecontainer_cache_swap(NSString *caches, NSString *target
     NSString *library = caches.stringByDeletingLastPathComponent;
     NSString *lock_path = [library stringByAppendingPathComponent:@".wq-caches-lock"];
     NSString *saved = [library stringByAppendingPathComponent:@".worse-poster-caches-preserved"];
+    NSString *other_saved = [library stringByAppendingPathComponent:@".wq-caches-preserved"];
+    NSString *other_marker = [library stringByAppendingPathComponent:@".wq-caches-swap.plist"];
     [NSFileManager.defaultManager createDirectoryAtPath:library withIntermediateDirectories:YES attributes:nil error:nil];
     int lock = open(lock_path.fileSystemRepresentation, O_CREAT | O_RDWR, 0600);
     if (lock < 0 || flock(lock, LOCK_EX) != 0) {
@@ -151,6 +153,11 @@ static BOOL wq_begin_livecontainer_cache_swap(NSString *caches, NSString *target
         return NO;
     }
     struct stat st;
+    // Do not interfere with an interrupted WQ Files cache swap in this shared group.
+    if (lstat(other_saved.fileSystemRepresentation, &st) == 0 ||
+        lstat(other_marker.fileSystemRepresentation, &st) == 0) {
+        flock(lock, LOCK_UN); close(lock); return NO;
+    }
     if (lstat(saved.fileSystemRepresentation, &st) == 0) {
         if (lstat(caches.fileSystemRepresentation, &st) == 0) {
             if (!S_ISLNK(st.st_mode) || unlink(caches.fileSystemRepresentation) != 0) {
