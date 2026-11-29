@@ -312,7 +312,7 @@ class SymHandler {
                 )
             },
             { message in
-                DiagnosticLogStore.log("pathleak diagnostic: \\(message)")
+                DiagnosticLogStore.log("pathleak diagnostic: \(message)")
             }
         ) else {
             DiagnosticLogStore.log("pathleak returned nil after %.1fs.".replacingOccurrences(of: "%.1f", with: String(format: "%.1f", Date().timeIntervalSince(scanStartedAt))))

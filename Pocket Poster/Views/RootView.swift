@@ -45,34 +45,43 @@ struct DiagnosticLogsView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if logs.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "doc.text.magnifyingglass")
-                            .font(.system(size: 36))
-                            .foregroundStyle(.secondary)
-                        Text("No Diagnostic Logs")
-                            .font(.headline)
-                        Text("Run Detect On-Device in Settings, then return here to inspect the detailed detection trace.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        Section {
-                            ForEach(Array(logs.enumerated()), id: \.offset) { _, entry in
-                                Text(entry)
-                                    .font(.system(.caption, design: .monospaced))
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.vertical, 2)
-                            }
-                        } header: {
-                            Text("\(logs.count) entries · Stored on this device")
+            ScrollViewReader { proxy in
+                Group {
+                    if logs.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "doc.text.magnifyingglass")
+                                .font(.system(size: 36))
+                                .foregroundStyle(.secondary)
+                            Text("No Diagnostic Logs")
+                                .font(.headline)
+                            Text("Run Detect On-Device in Settings, then return here to inspect the detailed detection trace.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal)
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        List {
+                            Section {
+                                ForEach(Array(logs.enumerated()), id: \.offset) { index, entry in
+                                    Text(entry)
+                                        .font(.system(.caption, design: .monospaced))
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.vertical, 2)
+                                        .id(index)
+                                }
+                            } header: {
+                                Text("\(logs.count) entries · Stored on this device")
+                            }
+                        }
+                    }
+                }
+                .onChange(of: logs.count) { newCount in
+                    guard newCount > 0 else { return }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        proxy.scrollTo(newCount - 1, anchor: .bottom)
                     }
                 }
             }
@@ -110,11 +119,21 @@ struct DiagnosticLogsView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .onAppear(perform: refreshLogs)
+            .task {
+                // Follow the diagnostic stream while this tab is visible.
+                // Polling only reads the local log store; it does not add log entries.
+                while !Task.isCancelled {
+                    refreshLogs()
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                }
+            }
         }
     }
 
     private func refreshLogs() {
-        logs = DiagnosticLogStore.entries()
+        let latest = DiagnosticLogStore.entries()
+        if latest != logs {
+            logs = latest
+        }
     }
 }
