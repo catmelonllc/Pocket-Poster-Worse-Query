@@ -28,6 +28,9 @@
 #include <stdlib.h>
 #include <xpc/xpc.h>
 #include <sys/stat.h>
+#include <sys/file.h>
+#include <unistd.h>
+#include <errno.h>
 #include "worse_query.h"
 
 typedef void *(*container_query_create_fn)(void);
@@ -55,6 +58,136 @@ static void clean_symlink(NSString *group) {
     return;
 }
 
+
+// LiveContainer may return a stand-in App Group path through NSFileManager.
+// Ask containerd for the real Library/Caches path that its access token covers.
+static NSString *wq_group_caches_path(NSString *group, bool alt_flags) {
+    void *mgr = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW | RTLD_LOCAL);
+    if (!mgr) return nil;
+    typedef void *(*create_fn)(void);
+    typedef void (*set_u64_fn)(void *, uint64_t);
+    typedef void (*set_ids_fn)(void *, xpc_object_t);
+    typedef void *(*result_fn)(void *);
+    typedef void (*free_fn)(void *);
+    typedef const char *(*get_path_fn)(void *);
+    create_fn create = (create_fn)dlsym(mgr, "container_query_create");
+    set_u64_fn set_class = (set_u64_fn)dlsym(mgr, "container_query_set_class");
+    set_ids_fn set_groups = (set_ids_fn)dlsym(mgr, "container_query_set_group_identifiers");
+    set_u64_fn set_flags = (set_u64_fn)dlsym(mgr, "container_query_operation_set_flags");
+    set_u64_fn set_part = (set_u64_fn)dlsym(mgr, "container_query_operation_set_part");
+    result_fn get_result = (result_fn)dlsym(mgr, "container_query_get_single_result");
+    free_fn free_query = (free_fn)dlsym(mgr, "container_query_free");
+    get_path_fn get_path = (get_path_fn)dlsym(mgr, "container_object_get_path");
+    NSString *path = nil;
+    if (create && set_class && set_groups && set_flags && set_part && get_result && free_query && get_path) {
+        void *query = create();
+        if (query) {
+            set_class(query, 7);
+            set_groups(query, xpc_string_create(group.UTF8String));
+            set_part(query, 3);
+            set_flags(query, alt_flags ? 0x0000000800000000ULL : 0x0000008000000000ULL);
+            void *result = get_result(query);
+            const char *raw_path = result ? get_path(result) : NULL;
+            if (raw_path && raw_path[0]) path = [NSString stringWithUTF8String:raw_path];
+            free_query(query);
+        }
+    }
+    dlclose(mgr);
+    NSString *canonical = [path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:path] : path;
+    NSString *parent = canonical.stringByDeletingLastPathComponent;
+    if (![canonical hasSuffix:@"/Library/Caches"] ||
+        ![parent.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Shared/AppGroup"]) return nil;
+    return path;
+}
+
+// LiveContainer guest entitlements are not process entitlements. Read the
+// host process's authorized groups and choose one with a real container path.
+NSString *worse_query_resolve_app_group(void) {
+    typedef void *(*task_create_fn)(CFAllocatorRef);
+    typedef CFTypeRef (*task_entitlement_fn)(void *, CFStringRef, CFErrorRef *);
+    task_create_fn create_task = (task_create_fn)dlsym(RTLD_DEFAULT, "SecTaskCreateFromSelf");
+    task_entitlement_fn copy_entitlement = (task_entitlement_fn)dlsym(RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
+    if (!create_task || !copy_entitlement) return nil;
+    void *task = create_task(kCFAllocatorDefault);
+    if (!task) return nil;
+    CFTypeRef value = copy_entitlement(task, CFSTR("com.apple.security.application-groups"), NULL);
+    CFRelease(task);
+    if (!value) return nil;
+    NSArray *groups = CFBridgingRelease(value);
+    for (id candidate in groups) {
+        if (![candidate isKindOfClass:NSString.class]) continue;
+        NSString *group = (NSString *)candidate;
+        NSString *path = wq_group_caches_path(group, false);
+        if (!path) path = wq_group_caches_path(group, true);
+        struct stat st;
+        if (path && lstat(path.stringByDeletingLastPathComponent.fileSystemRepresentation, &st) == 0 && S_ISDIR(st.st_mode)) return group;
+    }
+    return nil;
+}
+
+// Preserve the shared LiveContainer cache directory and serialize with other
+// worse_query clients. A leftover saved directory is restored before swapping.
+static BOOL wq_begin_livecontainer_cache_swap(NSString *caches, NSString *target, NSString **saved_out, int *lock_out) {
+    NSString *library = caches.stringByDeletingLastPathComponent;
+    NSString *lock_path = [library stringByAppendingPathComponent:@".wq-caches-lock"];
+    NSString *saved = [library stringByAppendingPathComponent:@".worse-poster-caches-preserved"];
+    [NSFileManager.defaultManager createDirectoryAtPath:library withIntermediateDirectories:YES attributes:nil error:nil];
+    int lock = open(lock_path.fileSystemRepresentation, O_CREAT | O_RDWR, 0600);
+    if (lock < 0 || flock(lock, LOCK_EX) != 0) {
+        if (lock >= 0) close(lock);
+        return NO;
+    }
+    struct stat st;
+    if (lstat(saved.fileSystemRepresentation, &st) == 0) {
+        if (lstat(caches.fileSystemRepresentation, &st) == 0) {
+            if (!S_ISLNK(st.st_mode) || unlink(caches.fileSystemRepresentation) != 0) {
+                flock(lock, LOCK_UN); close(lock); return NO;
+            }
+        } else if (errno != ENOENT) {
+            flock(lock, LOCK_UN); close(lock); return NO;
+        }
+        if (rename(saved.fileSystemRepresentation, caches.fileSystemRepresentation) != 0) {
+            flock(lock, LOCK_UN); close(lock); return NO;
+        }
+    } else if (errno != ENOENT) {
+        flock(lock, LOCK_UN); close(lock); return NO;
+    }
+    if (lstat(caches.fileSystemRepresentation, &st) != 0) {
+        if (errno != ENOENT || mkdir(caches.fileSystemRepresentation, 0755) != 0 ||
+            lstat(caches.fileSystemRepresentation, &st) != 0) {
+            flock(lock, LOCK_UN); close(lock); return NO;
+        }
+    }
+    if (!S_ISDIR(st.st_mode) || rename(caches.fileSystemRepresentation, saved.fileSystemRepresentation) != 0) {
+        flock(lock, LOCK_UN); close(lock); return NO;
+    }
+    if (symlink(target.fileSystemRepresentation, caches.fileSystemRepresentation) != 0) {
+        rename(saved.fileSystemRepresentation, caches.fileSystemRepresentation);
+        flock(lock, LOCK_UN); close(lock); return NO;
+    }
+    *saved_out = saved;
+    *lock_out = lock;
+    return YES;
+}
+
+static void wq_end_livecontainer_cache_swap(NSString *caches, NSString *saved, NSString *target, int lock) {
+    struct stat st;
+    if (lstat(caches.fileSystemRepresentation, &st) == 0 && S_ISLNK(st.st_mode)) {
+        char link[PATH_MAX];
+        ssize_t n = readlink(caches.fileSystemRepresentation, link, sizeof(link) - 1);
+        if (n > 0) {
+            link[n] = '\0';
+            if (strcmp(link, target.fileSystemRepresentation) == 0) unlink(caches.fileSystemRepresentation);
+        }
+    }
+    if (lstat(saved.fileSystemRepresentation, &st) == 0 && S_ISDIR(st.st_mode) &&
+        lstat(caches.fileSystemRepresentation, &st) != 0 && errno == ENOENT) {
+        rename(saved.fileSystemRepresentation, caches.fileSystemRepresentation);
+    }
+    flock(lock, LOCK_UN);
+    close(lock);
+}
+
 // So, who's ready for round two?
 int64_t worse_query(NSString *target, NSString *group, bool alt_flags, bool create_dir) {
     // Check if the target exists
@@ -63,13 +196,24 @@ int64_t worse_query(NSString *target, NSString *group, bool alt_flags, bool crea
         if (lstat(target.fileSystemRepresentation, &st) != 0) return -255; // Nothing exists at this path, and create_dir is false
     }
     
-    // Get the App Group's path
-    // An App Group identifier you control is required for this
+    // LiveContainer's NSFileManager hook can return a stand-in; use containerd's
+    // real group path and preserve the shared Caches directory during the swap.
     NSFileManager *files = [NSFileManager defaultManager];
-    NSURL *groupRoot = [files containerURLForSecurityApplicationGroupIdentifier: group];
-    if (!groupRoot) return -1; // App Group doesn't exist or we can't access it
-    NSString *caches = [[groupRoot URLByAppendingPathComponent: @"Library/Caches"] path];
-    
+    BOOL liveContainer = getenv("LC_HOME_PATH") != NULL;
+    NSString *caches = nil;
+    NSString *savedCaches = nil;
+    int cacheLock = -1;
+    if (liveContainer) {
+        caches = wq_group_caches_path(group, alt_flags);
+        if (!caches || !wq_begin_livecontainer_cache_swap(caches, target, &savedCaches, &cacheLock)) return -4;
+    } else {
+        NSURL *groupRoot = [files containerURLForSecurityApplicationGroupIdentifier: group];
+        if (!groupRoot) return -1;
+        caches = [[groupRoot URLByAppendingPathComponent: @"Library/Caches"] path];
+        [files removeItemAtPath: caches error: nil];
+        if ([files createSymbolicLinkAtPath: caches withDestinationPath: target error: nil] == false) return -4;
+    }
+
     // Resolve functions
     void *mgr = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW | RTLD_LOCAL);
     if (!mgr) return -2; // dlopen failed?
@@ -119,14 +263,14 @@ int64_t worse_query(NSString *target, NSString *group, bool alt_flags, bool crea
     if (!result) {
         query_free(query);
         dlclose(mgr);
-        clean_symlink(group);
+        if (liveContainer) wq_end_livecontainer_cache_swap(caches, savedCaches, target, cacheLock); else clean_symlink(group);
         return -5; // Query rejected by containermanagerd
     }
     char *token = copy_sandbox_token(result);
     if (!token) {
         query_free(query);
         dlclose(mgr);
-        clean_symlink(group);
+        if (liveContainer) wq_end_livecontainer_cache_swap(caches, savedCaches, target, cacheLock); else clean_symlink(group);
         return -6; // Kernel refused to issue a sandbox extension
     }
     
@@ -135,7 +279,7 @@ int64_t worse_query(NSString *target, NSString *group, bool alt_flags, bool crea
     query_free(query);
     free(token);
     dlclose(mgr);
-    clean_symlink(group);
+    if (liveContainer) wq_end_livecontainer_cache_swap(caches, savedCaches, target, cacheLock); else clean_symlink(group);
     
     return handle;
 }
