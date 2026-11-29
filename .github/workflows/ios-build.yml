@@ -38,6 +38,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="3.0.${GITHUB_RUN_NUMBER}" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             build
 
       - name: Build iOS app (Release)
@@ -49,6 +51,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="3.0.${GITHUB_RUN_NUMBER}" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             build
 
       - name: Prepare SideStore IPA
@@ -86,3 +90,48 @@ jobs:
           draft: false
           generate_release_notes: true
           files: Worse-Poster-unsigned.ipa
+      - name: Update SideStore source
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/github-script@v7
+        env:
+          APP_VERSION: 3.0.${{ github.run_number }}
+          RUN_NUMBER: ${{ github.run_number }}
+        with:
+          script: |
+            const fs = require('fs');
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const branch = 'sidestore-source';
+            const path = 'sidestore-source.json';
+            const { data: file } = await github.rest.repos.getContent({
+              owner,
+              repo,
+              path,
+              ref: branch
+            });
+            if (Array.isArray(file) || !file.content) {
+              throw new Error('Expected sidestore-source.json on the sidestore-source branch.');
+            }
+
+            const source = JSON.parse(Buffer.from(file.content, file.encoding).toString('utf8'));
+            const ipaSize = fs.statSync('Worse-Poster-unsigned.ipa').size;
+            const runNumber = process.env.RUN_NUMBER;
+            source.apps[0].versions = [{
+              version: process.env.APP_VERSION,
+              date: new Date().toISOString().slice(0, 10),
+              downloadURL: `https://github.com/${owner}/${repo}/releases/download/build-${runNumber}/Worse-Poster-unsigned.ipa`,
+              size: ipaSize,
+              localizedDescription: `Worse Poster build ${runNumber}. Published automatically from the main branch.`
+            }];
+
+            const content = Buffer.from(JSON.stringify(source, null, 2) + '\\n').toString('base64');
+            await github.rest.repos.createOrUpdateFileContents({
+              owner,
+              repo,
+              path,
+              branch,
+              sha: file.sha,
+              message: `Update SideStore source for ${process.env.APP_VERSION}`,
+              content
+            });
+            core.info(`Updated SideStore source to ${process.env.APP_VERSION} (${ipaSize} bytes).`);
