@@ -100,6 +100,19 @@ class SymHandler {
     /// the exact identifier authorized by the installed provisioning profile.
     static func resolvedWorseQueryAppGroup() throws -> String {
         DiagnosticLogStore.log("Checking signed App Group entitlements.")
+        // LiveContainer runs guest apps inside the host process. The guest
+        // binary's embedded entitlements are not necessarily the entitlements
+        // that the running process can actually use. Resolve from the host's
+        // authorized App Groups and let containerd identify the real path.
+        if ProcessInfo.processInfo.environment["LC_HOME_PATH"] != nil {
+            guard let group = worse_query_resolve_app_group() else {
+                DiagnosticLogStore.log("LiveContainer exposes no usable App Group entitlement to the guest process.")
+                throw WorseQueryError.appGroupEntitlementMissing
+            }
+            DiagnosticLogStore.log("Resolved LiveContainer host App Group: \\(group).")
+            return group
+        }
+
         let entitlements = try signedEntitlements()
         guard let groups = entitlements["com.apple.security.application-groups"] as? [String],
               let group = groups.first(where: {
@@ -250,6 +263,9 @@ class SymHandler {
             case .signedEntitlementsUnavailable:
                 return "Pocket Poster could not read its signed App Group entitlements from the installed app binary."
             case .appGroupEntitlementMissing:
+                if ProcessInfo.processInfo.environment["LC_HOME_PATH"] != nil {
+                    return "LiveContainer is not exposing an authorized App Group to Worse Poster. Re-sign or reinstall LiveContainer with SideStore or AltStore using a profile that includes an App Group entitlement, then launch Worse Poster again."
+                }
                 return "The installed app does not have the Pocket Poster worse_query App Group entitlement. Re-sign it with a provisioning method that preserves and provisions App Groups (for example, SideStore)."
             case .appGroupContainerUnavailable(let group):
                 return "The signed App Group '\(group)' is not available to this installation. Check that the signing profile provisions this App Group."
@@ -268,8 +284,9 @@ class SymHandler {
     static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
         DiagnosticLogStore.log("Requesting worse_query access for: \(targetURL.path)")
         let appGroup = try resolvedWorseQueryAppGroup()
-        // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
-        let handle = worse_query(targetURL.path, appGroup, false, false)
+        // iOS 26.x App Group queries require the alternate container-manager flags.
+        let alternateFlags = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
+        let handle = worse_query(targetURL.path, appGroup, alternateFlags, false)
         guard handle >= 0 else {
             DiagnosticLogStore.log("worse_query access denied with result \(handle).")
             throw WorseQueryError.extensionDenied(handle)
@@ -282,6 +299,9 @@ class SymHandler {
     static func detectPosterBoardAppHash() throws -> String {
         DiagnosticLogStore.log("Starting PosterBoard app hash detection.")
         DiagnosticLogStore.log("Device OS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        // Validate the App Group before starting the potentially long inode scan.
+        let appGroup = try resolvedWorseQueryAppGroup()
+        let alternateFlags = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
         let files = FileManager.default
         let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\(UUID().uuidString)")
         try "worse_query".write(to: baselineURL, atomically: true, encoding: .utf8)
@@ -325,12 +345,11 @@ class SymHandler {
             throw WorseQueryError.noCandidateContainers
         }
 
-        let appGroup = try resolvedWorseQueryAppGroup()
         var consumedAtLeastOneExtension = false
         var candidateIndex = 0
         for candidate in candidates {
             candidateIndex += 1
-            let handle = worse_query(candidate, appGroup, false, false)
+            let handle = worse_query(candidate, appGroup, alternateFlags, false)
             guard handle >= 0 else {
                 DiagnosticLogStore.log("Candidate \(candidateIndex)/\(candidates.count): worse_query denied access (\(handle)).")
                 continue

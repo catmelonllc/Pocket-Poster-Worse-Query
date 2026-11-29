@@ -61,9 +61,13 @@ Worse Poster includes an optional **Respring** action on the home screen. It use
 
 ## Signing and App Group
 
-The installed app needs the App Group authorized by its signing profile. The source entitlement is `group.catmelonllc.Pocket-Poster-Worse-Query`. Some signing workflows append the Apple Team ID to a custom App Group identifier; at runtime, Worse Poster reads the signed entitlement and uses the provisioned identifier.
+The installed app needs an App Group authorized by its signing profile. For a normal installation, the source entitlement is `group.catmelonllc.Pocket-Poster-Worse-Query`. Some signing workflows append the Apple Team ID to a custom App Group identifier; at runtime, Worse Poster reads the signed entitlement and uses the provisioned identifier.
 
-A paid Apple Developer membership is not inherently required for this integration when using a compatible signer that successfully provisions the App Group. Free Apple Account signing still has Apple's normal app limits and short provisioning lifetime. If the installed build does not contain an authorized App Group, the app will report that the entitlement or container is unavailable; changing the source identifier alone cannot grant that permission.
+**LiveContainer:** guest-app entitlements are not the same as the host process's effective entitlements. Worse Poster therefore resolves an App Group from LiveContainer's running process and asks the container manager for the real group path (rather than relying on LiveContainer's guest-facing stand-in path). The cache directory used by the access request is preserved and restored after the request. LiveContainer itself must still be signed with a valid App Group entitlement; install or re-sign LiveContainer through SideStore or AltStore with a profile that includes App Groups. If LiveContainer exposes no authorized App Group, the guest app cannot grant itself one.
+
+A paid Apple Developer membership is not inherently required for this integration when using a compatible signer that successfully provisions the App Group. Free Apple Account signing still has Apple's normal app limits and short provisioning lifetime. If the running process does not have an authorized App Group, changing the source identifier alone cannot grant that permission.
+
+The optional Erosion respring action is separate from App Group access and does not need the worse_query App Group. It can run as a WebKit view inside LiveContainer, but remains an unstable resource-exhaustion technique and may crash the guest app, SpringBoard, or restart the device.
 
 ## Build
 
@@ -79,5 +83,6 @@ Worse Poster is based on [Pocket Poster by LeminLimez](https://github.com/leminl
 - [SerStars](https://github.com/SerStars) — original website
 - [Cowabunga wallpaper collection](https://cowabun.ga/wallpapers) — community wallpapers
 - [jailbreakdotparty / Erosion](https://github.com/jailbreakdotparty/Erosion) — WebKit respring method; original method by neonmodder123, Swift implementation by skadz108
+- [kolbicz / WQFiles](https://github.com/kolbicz/WQFiles) — LiveContainer App Group path behavior reference
 
 This project is community-maintained and is not affiliated with Apple. Please retain upstream attribution and consult the upstream projects for exploit details and compatibility updates.
