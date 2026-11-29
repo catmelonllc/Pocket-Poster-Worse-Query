@@ -291,10 +291,27 @@ class SymHandler {
         }
         DiagnosticLogStore.log("Created baseline file; inode: \(baselineInfo.st_ino).")
 
-        guard let candidates = pathleak("/var/mobile/Containers/Data/Application", baselineInfo.st_ino) else {
-            DiagnosticLogStore.log("pathleak returned nil while enumerating app containers.")
+        let scanStartedAt = Date()
+        DiagnosticLogStore.log("Starting pathleak scan: 1...\(baselineInfo.st_ino) inode values; progress logged every 5,000,000.")
+        guard let candidates = pathleak(
+            "/var/mobile/Containers/Data/Application",
+            baselineInfo.st_ino,
+            { scanned, total in
+                let elapsed = Date().timeIntervalSince(scanStartedAt)
+                let percent = total > 0 ? (Double(scanned) / Double(total)) * 100 : 0
+                let rate = elapsed > 0 ? Double(scanned) / elapsed : 0
+                DiagnosticLogStore.log(
+                    String(
+                        format: "pathleak progress: %llu/%llu (%.1f%%), elapsed %.1fs, %.0f inode checks/sec.",
+                        scanned, total, percent, elapsed, rate
+                    )
+                )
+            }
+        ) else {
+            DiagnosticLogStore.log("pathleak returned nil after %.1fs.".replacingOccurrences(of: "%.1f", with: String(format: "%.1f", Date().timeIntervalSince(scanStartedAt))))
             throw WorseQueryError.pathEnumerationFailed
         }
+        DiagnosticLogStore.log("pathleak finished in \(String(format: "%.1f", Date().timeIntervalSince(scanStartedAt)))s.")
         DiagnosticLogStore.log("pathleak returned \(candidates.count) candidate container(s).")
 
         let appGroup = try resolvedWorseQueryAppGroup()

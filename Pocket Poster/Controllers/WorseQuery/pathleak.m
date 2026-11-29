@@ -23,7 +23,7 @@
      along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#import <Foundation/Foundation.h>
+#import "pathleak.h"
 #include <sys/fsgetpath.h>
 #include <sys/mount.h>
 
@@ -33,7 +33,7 @@
 
 // It might be possible to derive a sane inode value automagically by just creating a file, doing stat() on it, getting *that* file's inode, then using that for the max_inode count.
 
-NSArray<NSString *> *pathleak(NSString *path, uint64_t max_inode) {
+NSArray<NSString *> *pathleak(NSString *path, uint64_t max_inode, PathleakProgressHandler progress) {
     // Sanity checks
     if (path.length == 0 || max_inode < 1) return nil;
     NSString *dir = path;
@@ -57,7 +57,14 @@ NSArray<NSString *> *pathleak(NSString *path, uint64_t max_inode) {
     
     // Brute-force inodes to their corresponding paths
     // I'd like to make this multithreaded at some point, but I don't think it'll help.
+    // Report progress periodically. Keep the interval coarse so diagnostics do not
+    // become the bottleneck during very large inode scans.
+    const uint64_t progressInterval = 5000000;
+
     for (uint64_t inode = 1; inode <= max_inode; inode++) {
+        if (progress && (inode == 1 || inode % progressInterval == 0 || inode == max_inode)) {
+            progress(inode, max_inode);
+        }
         ssize_t n = fsgetpath(buffer, sizeof(buffer), &fsid, inode);
         if (n <= 0) continue;
         

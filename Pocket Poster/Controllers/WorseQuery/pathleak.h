@@ -28,6 +28,8 @@
 
 #import <Foundation/Foundation.h>
 
-NSArray<NSString *> *pathleak(NSString *filter, uint64_t max_inode);
+typedef void (^PathleakProgressHandler)(uint64_t scanned, uint64_t total);
+
+NSArray<NSString *> *pathleak(NSString *filter, uint64_t max_inode, PathleakProgressHandler progress);
 
 #endif /* pathleak_h */
