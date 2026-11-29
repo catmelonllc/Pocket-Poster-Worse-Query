@@ -18,10 +18,11 @@ struct RootView: View {
     }
 
     @State private var selectedTab: Tab = .home
+    @State private var showingRespringRunner = false
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            ContentView()
+            ContentView(showingRespringRunner: $showingRespringRunner)
                 .tag(Tab.home)
             VideoView()
                 .tag(Tab.videos)
@@ -71,6 +72,15 @@ struct RootView: View {
         // Give standard app buttons the shared adaptive Liquid Glass treatment.
         .buttonStyle(TintedButton(color: .blue))
         .toggleStyle(LiquidGlassToggleStyle())
+        // Match Erosion: present the respring WebView above the entire app window.
+        .overlay {
+            if showingRespringRunner {
+                ErosionRespringView()
+                    .brightness(-1.0)
+                    .ignoresSafeArea()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
     }
 
     private func tabButton(_ tab: Tab, title: String, systemImage: String) -> some View {
