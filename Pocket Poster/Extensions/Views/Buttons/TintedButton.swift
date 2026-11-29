@@ -13,7 +13,7 @@ struct TintedButton: ButtonStyle {
     var fullwidth: Bool = false
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
     }
 
     @ViewBuilder
@@ -27,8 +27,8 @@ struct TintedButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.vertical, 10)
-            .padding(.horizontal, 14)
+            .padding(.vertical, 5)
+            .padding(.horizontal, 9)
             .frame(maxWidth: fullwidth ? .infinity : nil)
             .foregroundStyle(color)
             .background {
@@ -80,3 +80,45 @@ struct FullwidthTintedButton_Previews: PreviewProvider {
     }
 }
 #endif
+
+
+/// Compact native-feeling Liquid Glass switch used throughout the app.
+struct LiquidGlassToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+            Spacer(minLength: 12)
+            Button {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                    configuration.isOn.toggle()
+                }
+            } label: {
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Capsule()
+                        .fill(.clear)
+                        .frame(width: 48, height: 29)
+                        #if compiler(>=6.2)
+                        .glassEffect(
+                            .regular.interactive().tint(configuration.isOn ? Color.green.opacity(0.42) : Color.gray.opacity(0.18)),
+                            in: Capsule()
+                        )
+                        #else
+                        .background(Capsule().fill(configuration.isOn ? Color.green.opacity(0.55) : Color.gray.opacity(0.28)))
+                        #endif
+                    Circle()
+                        .fill(.white)
+                        .frame(width: 23, height: 23)
+                        .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                        .padding(3)
+                }
+                .overlay {
+                    Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.8)
+                }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Toggle"))
+            .accessibilityValue(configuration.isOn ? Text("On") : Text("Off"))
+        }
+    }
+}
