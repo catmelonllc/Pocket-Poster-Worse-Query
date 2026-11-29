@@ -11,6 +11,7 @@ struct TintedButton: ButtonStyle {
     var color: Color
     var material: UIBlurEffect.Style?
     var fullwidth: Bool = false
+    var minHeight: CGFloat? = nil
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -27,9 +28,9 @@ struct TintedButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.vertical, 5)
-            .padding(.horizontal, 9)
-            .frame(maxWidth: fullwidth ? .infinity : nil)
+            .padding(.vertical, minHeight == nil ? 5 : 11)
+            .padding(.horizontal, minHeight == nil ? 9 : 14)
+            .frame(maxWidth: fullwidth ? .infinity : nil, minHeight: minHeight)
             .foregroundStyle(color)
             .background {
                 #if compiler(>=6.2)
@@ -59,15 +60,17 @@ struct TintedButton: ButtonStyle {
             .animation(.spring(response: 0.24, dampingFraction: 0.72), value: configuration.isPressed)
     }
 
-    init(color: Color = .blue, fullwidth: Bool = false) {
+    init(color: Color = .blue, fullwidth: Bool = false, minHeight: CGFloat? = nil) {
         self.color = color
         self.fullwidth = fullwidth
+        self.minHeight = minHeight
     }
 
-    init(color: Color = .blue, material: UIBlurEffect.Style, fullwidth: Bool = false) {
+    init(color: Color = .blue, material: UIBlurEffect.Style, fullwidth: Bool = false, minHeight: CGFloat? = nil) {
         self.color = color
         self.material = material
         self.fullwidth = fullwidth
+        self.minHeight = minHeight
     }
 }
 
