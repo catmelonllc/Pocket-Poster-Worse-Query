@@ -34,6 +34,8 @@ struct RootView: View {
                     Label("Logs", systemImage: "doc.text.magnifyingglass")
                 }
         }
+        // Give every standard app button the shared adaptive Liquid Glass treatment.
+        .buttonStyle(TintedButton(color: .blue))
     }
 }
 
