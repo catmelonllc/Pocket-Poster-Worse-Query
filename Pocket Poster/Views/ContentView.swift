@@ -25,6 +25,7 @@ struct ContentView: View {
     
     @State var showTendiesImporter: Bool = false
     @State var hideResetHelp: Bool = true
+    @State private var showingRespringWarning = false
     
     var body: some View {
         NavigationStack {
@@ -118,6 +119,24 @@ struct ContentView: View {
                                 Label("Reset Collections", systemImage: "arrow.clockwise.circle")
                             }
                             .buttonStyle(TintedButton(color: .red, fullwidth: true))
+
+                            Button(action: {
+                                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                                showingRespringWarning = true
+                            }) {
+                                Label("Respring", systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(TintedButton(color: .gray, fullwidth: true))
+                            .alert("Open community respring page?", isPresented: $showingRespringWarning) {
+                                Button("Open in Safari") {
+                                    if let url = URL(string: "https://jailbreak.party/respring.html") {
+                                        UIApplication.shared.open(url)
+                                    }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("This page uses a WebKit/SpringBoard crash technique to attempt a respring. It is not an Apple-supported respring API and may instead crash Safari or SpringBoard, or restart your device. Save your work before continuing. This step is optional.")
+                            }
                         }
                         .listRowInsets(EdgeInsets())
                         .padding(7)
@@ -126,7 +145,7 @@ struct ContentView: View {
                     Label("Actions", systemImage: "hammer")
                 }
             }
-            .navigationTitle("Pocket Poster")
+            .navigationTitle("Worse Poster")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if let wpURL = URL(string: PosterBoardManager.WallpapersURL) {

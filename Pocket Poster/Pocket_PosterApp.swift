@@ -33,7 +33,7 @@ struct Pocket_PosterApp: App {
                 // check for update
                 if !checkedForUpdate {
                     checkedForUpdate = true
-                    if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, let url = URL(string: "https://api.github.com/repos/leminlimez/Pocket-Poster/releases/latest") {
+                    if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, let url = URL(string: "https://api.github.com/repos/catmelonllc/worse_poster/releases/latest") {
                         let task = URLSession.shared.dataTask(with: url) {(data, response, error) in
                             guard let data = data else { return }
                             
@@ -41,9 +41,9 @@ struct Pocket_PosterApp: App {
                                 if (json["tag_name"] as? String)?.replacingOccurrences(of: "v", with: "").compare(version, options: .numeric) == .orderedDescending {
                                     UIApplication.shared.confirmAlert(
                                         title: NSLocalizedString("Update Available", comment: "app update available on GitHub"),
-                                        body: String(format: NSLocalizedString("Pocket Poster %@ is available, do you want to visit releases page?", comment: "app update available on GitHub"), json["tag_name"] as? String ?? "update"),
+                                        body: String(format: NSLocalizedString("Worse Poster %@ is available, do you want to visit releases page?", comment: "app update available on GitHub"), json["tag_name"] as? String ?? "update"),
                                         onOK: {
-                                        UIApplication.shared.open(URL(string: "https://github.com/leminlimez/Pocket-Poster/releases/latest")!)
+                                        UIApplication.shared.open(URL(string: "https://github.com/catmelonllc/worse_poster/releases/latest")!)
                                     }, noCancel: false)
                                 }
                             }

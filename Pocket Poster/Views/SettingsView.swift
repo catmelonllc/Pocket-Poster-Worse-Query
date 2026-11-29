@@ -117,7 +117,7 @@ struct SettingsView: View {
             
             // MARK: Socials
             Section {
-                Link(destination: URL(string: "https://github.com/leminlimez/Pocket-Poster")!) {
+                Link(destination: URL(string: "https://github.com/catmelonllc/worse_poster")!) {
                     Label("View on GitHub", image: "github.fill")
                 }
                 Link(destination: URL(string: "https://discord.gg/MN8JgqSAqT")!) {
