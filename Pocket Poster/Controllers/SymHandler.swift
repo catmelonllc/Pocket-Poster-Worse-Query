@@ -7,6 +7,41 @@
 
 import Foundation
 
+/// Small persistent diagnostic log for on-device troubleshooting.
+enum DiagnosticLogStore {
+    private static let key = "PocketPosterDiagnosticLogs"
+    private static let lock = NSLock()
+    private static let maximumEntries = 500
+
+    static func log(_ message: String) {
+        let timestamp = ISO8601DateFormatter().string(from: Date())
+        lock.lock()
+        defer { lock.unlock() }
+        var entries = UserDefaults.standard.stringArray(forKey: key) ?? []
+        entries.append("[\(timestamp)] \(message)")
+        if entries.count > maximumEntries {
+            entries.removeFirst(entries.count - maximumEntries)
+        }
+        UserDefaults.standard.set(entries, forKey: key)
+    }
+
+    static func entries() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+
+    static func clear() {
+        lock.lock()
+        defer { lock.unlock() }
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+
+    static func exportText() -> String {
+        entries().joined(separator: "\n")
+    }
+}
+
 class SymHandler {
     // MARK: URL Getter Operations
     static func getDocumentsDirectory() -> URL {
@@ -64,20 +99,25 @@ class SymHandler {
     /// Read the signed entitlements from this app's Mach-O code signature so we use
     /// the exact identifier authorized by the installed provisioning profile.
     static func resolvedWorseQueryAppGroup() throws -> String {
+        DiagnosticLogStore.log("Checking signed App Group entitlements.")
         let entitlements = try signedEntitlements()
         guard let groups = entitlements["com.apple.security.application-groups"] as? [String],
               let group = groups.first(where: {
                   $0 == worseQueryAppGroupPrefix || $0.hasPrefix(worseQueryAppGroupPrefix + ".")
               }) else {
+            DiagnosticLogStore.log("App Group entitlement missing. Entitlement keys: \(entitlements.keys.sorted().joined(separator: ", ")).")
             throw WorseQueryError.appGroupEntitlementMissing
         }
+        DiagnosticLogStore.log("Found matching App Group entitlement: \(group).")
 
         guard FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: group
         ) != nil else {
+            DiagnosticLogStore.log("App Group container unavailable for \(group).")
             throw WorseQueryError.appGroupContainerUnavailable(group)
         }
 
+        DiagnosticLogStore.log("App Group container is available.")
         return group
     }
 
@@ -85,6 +125,7 @@ class SymHandler {
     /// iOS does not expose the macOS SecTask entitlement API as a public API.
     private static func signedEntitlements() throws -> [String: Any] {
         guard let executablePath = Bundle.main.executablePath else {
+            DiagnosticLogStore.log("Bundle.main.executablePath is unavailable.")
             throw WorseQueryError.signedEntitlementsUnavailable
         }
 
@@ -92,14 +133,18 @@ class SymHandler {
         do {
             executable = try Data(contentsOf: URL(fileURLWithPath: executablePath))
         } catch {
+            DiagnosticLogStore.log("Could not read the app executable: \(error.localizedDescription)")
             throw WorseQueryError.signedEntitlementsUnavailable
         }
 
+        DiagnosticLogStore.log("Read app executable (\(executable.count) bytes); parsing Mach-O signature.")
         // Current iOS device executables use the 64-bit little-endian Mach-O format.
         guard readUInt32LE(executable, at: 0) == 0xfeedfacf,
               let commandCount = readUInt32LE(executable, at: 16) else {
+            DiagnosticLogStore.log("Executable is not a supported 64-bit little-endian Mach-O binary.")
             throw WorseQueryError.signedEntitlementsUnavailable
         }
+        DiagnosticLogStore.log("Mach-O load commands: \(commandCount).")
 
         var commandOffset = 32
         for _ in 0..<Int(commandCount) {
@@ -123,12 +168,14 @@ class SymHandler {
                       ) else {
                     throw WorseQueryError.signedEntitlementsUnavailable
                 }
+                DiagnosticLogStore.log("Successfully parsed embedded code-signature entitlements.")
                 return entitlements
             }
 
             commandOffset += Int(commandSize)
         }
 
+        DiagnosticLogStore.log("LC_CODE_SIGNATURE was not found or its entitlements could not be parsed.")
         throw WorseQueryError.signedEntitlementsUnavailable
     }
 
@@ -216,17 +263,22 @@ class SymHandler {
     }
 
     static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
+        DiagnosticLogStore.log("Requesting worse_query access for: \(targetURL.path)")
         let appGroup = try resolvedWorseQueryAppGroup()
         // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
         let handle = worse_query(targetURL.path, appGroup, false, false)
         guard handle >= 0 else {
+            DiagnosticLogStore.log("worse_query access denied with result \(handle).")
             throw WorseQueryError.extensionDenied(handle)
         }
+        DiagnosticLogStore.log("worse_query access granted (handle \(handle)).")
         defer { worse_query_release(handle) }
         return try operation(targetURL)
     }
 
     static func detectPosterBoardAppHash() throws -> String {
+        DiagnosticLogStore.log("Starting PosterBoard app hash detection.")
+        DiagnosticLogStore.log("Device OS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
         let files = FileManager.default
         let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\(UUID().uuidString)")
         try "worse_query".write(to: baselineURL, atomically: true, encoding: .utf8)
@@ -234,33 +286,47 @@ class SymHandler {
 
         var baselineInfo = stat()
         guard stat(baselineURL.path, &baselineInfo) == 0 else {
+            DiagnosticLogStore.log("Could not stat the temporary baseline file.")
             throw WorseQueryError.pathEnumerationFailed
         }
+        DiagnosticLogStore.log("Created baseline file; inode: \(baselineInfo.st_ino).")
 
         guard let candidates = pathleak("/var/mobile/Containers/Data/Application", baselineInfo.st_ino) else {
+            DiagnosticLogStore.log("pathleak returned nil while enumerating app containers.")
             throw WorseQueryError.pathEnumerationFailed
         }
+        DiagnosticLogStore.log("pathleak returned \(candidates.count) candidate container(s).")
 
         let appGroup = try resolvedWorseQueryAppGroup()
         var consumedAtLeastOneExtension = false
+        var candidateIndex = 0
         for candidate in candidates {
+            candidateIndex += 1
             let handle = worse_query(candidate, appGroup, false, false)
-            guard handle >= 0 else { continue }
+            guard handle >= 0 else {
+                DiagnosticLogStore.log("Candidate \(candidateIndex)/\(candidates.count): worse_query denied access (\(handle)).")
+                continue
+            }
             consumedAtLeastOneExtension = true
 
             var buffer = [CChar](repeating: 0, count: 512)
             let length = getxattr(candidate, "com.apple.containermanager.identifier", &buffer, 511, 0, 0)
             let bundleIdentifier = length > 0 ? String(cString: buffer) : ""
             worse_query_release(handle)
+            DiagnosticLogStore.log("Candidate \(candidateIndex)/\(candidates.count): bundle ID = \(bundleIdentifier.isEmpty ? "<unavailable>" : bundleIdentifier).")
 
             if bundleIdentifier == "com.apple.PosterBoard" {
-                return URL(fileURLWithPath: candidate).lastPathComponent
+                let appHash = URL(fileURLWithPath: candidate).lastPathComponent
+                DiagnosticLogStore.log("SUCCESS: PosterBoard app hash detected: \(appHash)")
+                return appHash
             }
         }
 
         if !consumedAtLeastOneExtension {
+            DiagnosticLogStore.log("No candidate container could be opened by worse_query.")
             throw WorseQueryError.extensionDenied(-1)
         }
+        DiagnosticLogStore.log("Container access worked, but no com.apple.PosterBoard container was found.")
         throw WorseQueryError.posterBoardNotFound
     }
 
