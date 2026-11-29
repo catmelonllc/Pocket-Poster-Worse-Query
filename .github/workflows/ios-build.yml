@@ -124,7 +124,7 @@ jobs:
               localizedDescription: `Worse Poster build ${runNumber}. Published automatically from the main branch.`
             }];
 
-            const content = Buffer.from(JSON.stringify(source, null, 2) + '\\n').toString('base64');
+            const content = Buffer.from(JSON.stringify(source, null, 2) + '\n').toString('base64');
             await github.rest.repos.createOrUpdateFileContents({
               owner,
               repo,
