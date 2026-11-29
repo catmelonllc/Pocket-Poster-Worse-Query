@@ -31,6 +31,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 #include <errno.h>
+#include <limits.h>
 #include "worse_query.h"
 
 typedef void *(*container_query_create_fn)(void);
@@ -94,9 +95,9 @@ static NSString *wq_group_caches_path(NSString *group, bool alt_flags) {
     }
     dlclose(mgr);
     NSString *canonical = [path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:path] : path;
-    NSString *parent = canonical.stringByDeletingLastPathComponent;
+    NSString *group_root = canonical.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
     if (![canonical hasSuffix:@"/Library/Caches"] ||
-        ![parent.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Shared/AppGroup"]) return nil;
+        ![group_root.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Shared/AppGroup"]) return nil;
     return path;
 }
 
@@ -105,24 +106,36 @@ static NSString *wq_group_caches_path(NSString *group, bool alt_flags) {
 NSString *worse_query_resolve_app_group(void) {
     typedef void *(*task_create_fn)(CFAllocatorRef);
     typedef CFTypeRef (*task_entitlement_fn)(void *, CFStringRef, CFErrorRef *);
-    task_create_fn create_task = (task_create_fn)dlsym(RTLD_DEFAULT, "SecTaskCreateFromSelf");
-    task_entitlement_fn copy_entitlement = (task_entitlement_fn)dlsym(RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
-    if (!create_task || !copy_entitlement) return nil;
+    void *security = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW | RTLD_LOCAL);
+    if (!security) return nil;
+    task_create_fn create_task = (task_create_fn)dlsym(security, "SecTaskCreateFromSelf");
+    task_entitlement_fn copy_entitlement = (task_entitlement_fn)dlsym(security, "SecTaskCopyValueForEntitlement");
+    if (!create_task || !copy_entitlement) { dlclose(security); return nil; }
     void *task = create_task(kCFAllocatorDefault);
-    if (!task) return nil;
+    if (!task) { dlclose(security); return nil; }
     CFTypeRef value = copy_entitlement(task, CFSTR("com.apple.security.application-groups"), NULL);
     CFRelease(task);
+    dlclose(security);
     if (!value) return nil;
-    NSArray *groups = CFBridgingRelease(value);
+    id groupsValue = CFBridgingRelease(value);
+    if (![groupsValue isKindOfClass:NSArray.class]) return nil;
+    NSArray *groups = (NSArray *)groupsValue;
+    NSString *fallback = nil;
     for (id candidate in groups) {
         if (![candidate isKindOfClass:NSString.class]) continue;
         NSString *group = (NSString *)candidate;
         NSString *path = wq_group_caches_path(group, false);
         if (!path) path = wq_group_caches_path(group, true);
         struct stat st;
-        if (path && lstat(path.stringByDeletingLastPathComponent.fileSystemRepresentation, &st) == 0 && S_ISDIR(st.st_mode)) return group;
+        if (!path || lstat(path.stringByDeletingLastPathComponent.fileSystemRepresentation, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+        if (!fallback) fallback = group;
+        NSURL *reported = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
+        NSString *reported_path = reported.path;
+        NSString *canonical_reported = [reported_path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:reported_path] : reported_path;
+        NSString *canonical_path = [path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:path] : path;
+        if (reported_path.length && [canonical_reported isEqualToString:canonical_path]) return group;
     }
-    return nil;
+    return fallback;
 }
 
 // Preserve the shared LiveContainer cache directory and serialize with other
