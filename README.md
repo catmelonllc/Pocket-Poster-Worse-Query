@@ -83,5 +83,6 @@ Worse Poster is based on [Pocket Poster by LeminLimez](https://github.com/leminl
 - [SerStars](https://github.com/SerStars) — original website
 - [Cowabunga wallpaper collection](https://cowabun.ga/wallpapers) — community wallpapers
 - [jailbreakdotparty / Erosion](https://github.com/jailbreakdotparty/Erosion) — WebKit respring method; original method by neonmodder123, Swift implementation by skadz108
+- [kolbicz / WQFiles](https://github.com/kolbicz/WQFiles) — LiveContainer App Group path behavior reference
 
 This project is community-maintained and is not affiliated with Apple. Please retain upstream attribution and consult the upstream projects for exploit details and compatibility updates.
