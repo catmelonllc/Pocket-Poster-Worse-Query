@@ -13,7 +13,7 @@ struct TintedButton: ButtonStyle {
     var fullwidth: Bool = false
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
     }
 
     @ViewBuilder
@@ -27,8 +27,8 @@ struct TintedButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.vertical, 15)
-            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
             .frame(maxWidth: fullwidth ? .infinity : nil)
             .foregroundStyle(color)
             .background {
