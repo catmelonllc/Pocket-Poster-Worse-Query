@@ -320,6 +320,10 @@ class SymHandler {
         }
         DiagnosticLogStore.log("pathleak finished in \(String(format: "%.1f", Date().timeIntervalSince(scanStartedAt)))s.")
         DiagnosticLogStore.log("pathleak returned \(candidates.count) candidate container(s).")
+        guard !candidates.isEmpty else {
+            DiagnosticLogStore.log("No candidate containers were found; worse_query was not called.")
+            throw WorseQueryError.noCandidateContainers
+        }
 
         let appGroup = try resolvedWorseQueryAppGroup()
         var consumedAtLeastOneExtension = false
