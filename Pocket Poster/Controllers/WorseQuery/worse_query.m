@@ -34,6 +34,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
+#include <stdio.h>
 #include "worse_query.h"
 
 typedef void *(*container_query_create_fn)(void);
