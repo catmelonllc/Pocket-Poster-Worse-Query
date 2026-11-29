@@ -30,6 +30,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+NSString *worse_query_resolve_app_group(void);
 int64_t worse_query(NSString *path, NSString *group, bool alt_flags, bool create_dir);
 void worse_query_release(int64_t handle);
 
