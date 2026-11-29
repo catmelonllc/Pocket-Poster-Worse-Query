@@ -3,89 +3,71 @@
 </div>
 
 <div align="center">
-  <h1><b>Pocket Poster — worse_query</b></h1>
-  <p><i>Custom PosterBoard Wallpapers with on-device detection on supported iOS versions</i></p>
-  <a href="https://celloserenity.github.io/altdirect/?url=https://raw.githubusercontent.com/SerStars/Nugget-Wallpapers/refs/heads/main/other/pocketposter_source.json" target="_blank">
-   <img src="https://raw.githubusercontent.com/CelloSerenity/altdirect/refs/heads/main/assets/png/AltSource_White.png" width="150">
-  </a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="https://github.com/catmelonllc/Pocket-Poster-Worse-Query/releases" target="_blank">
+  <h1><b>Worse Poster</b></h1>
+  <p><i>Apply custom PosterBoard wallpapers on supported iOS versions using worse_query</i></p>
+  <a href="https://github.com/catmelonllc/worse_poster/releases" target="_blank">
    <img src="https://raw.githubusercontent.com/CelloSerenity/altdirect/refs/heads/main/assets/png/Download_White.png" width="150">
   </a>
 </div>
 
+Worse Poster is a community-maintained build of [Pocket Poster](https://github.com/leminlimez/Pocket-Poster) that integrates [`worse_query`](https://github.com/forcequitOS/worse_query) for on-device PosterBoard detection and wallpaper application on compatible iOS versions.
+
+> **This is not a jailbreak.** `worse_query` is a sandbox escape used here for a specific wallpaper workflow. It does not provide a general jailbreak, tweak injection, or unrestricted device access.
+
 ## Download and install
 
-Download the latest **Pocket-Poster-unsigned.ipa** from the [GitHub Releases page](https://github.com/catmelonllc/Pocket-Poster-Worse-Query/releases). Each successful build from the `main` branch is published there as a GitHub pre-release.
+1. Open the [Worse Poster Releases page](https://github.com/catmelonllc/worse_poster/releases).
+2. Download the latest `Worse-Poster-unsigned.ipa`.
+3. Sideload it with a compatible signer such as **SideStore**. The IPA is an unsigned build package; SideStore signs and provisions it for your Apple Account.
+4. Open **Worse Poster** and use **Settings → Detect On-Device** if the app hash has not already been detected.
 
-The IPA is an unsigned build package. Install it through a compatible sideloading app such as **SideStore**, which will sign and provision it for your Apple Account. Do not download the original Pocket Poster IPA from the upstream repository for this `worse_query` build.
+Use the IPA from this repository, not the original Pocket Poster release. Builds from pull requests are for testing; the Releases page contains main-branch builds.
 
-## Choose the version for your iOS version
+## Compatibility
 
-### Supported by `worse_query` — no computer required
-
-This repository uses `worse_query`. According to the [upstream compatibility information][worseQueryGitHub], its currently stated supported versions are:
+The upstream [`worse_query` project](https://github.com/forcequitOS/worse_query) currently describes support for:
 
 - **iOS 26.0–26.7.2**
 - **iOS 27.2**
 
-If your exact iOS version is in that supported range, install the app with a compatible sideloading method and use **Settings → Detect On-Device** (or press **Apply** to trigger automatic detection). You do **not** need a computer to find the PosterBoard App Hash/UUID on a supported `worse_query` version.
+This is the upstream exploit's stated compatibility, not a guarantee that every device/build combination has been tested with Worse Poster. Check the upstream project before installing, and do not assume an unlisted iOS version is supported. Apple beta builds can differ from public releases.
 
-The exploit's supported versions can change. Check the upstream `worse_query` project before installing, and do not assume that an unlisted iOS version is compatible.
+## First detection can take a while
 
-### Supported by `bad_query` — use Bad Poster
+Worse Poster uses a filesystem inode scan to locate the relevant container paths. **The first on-device detection can take several minutes or longer**, depending on how many inodes are present on the device and how quickly iOS responds to filesystem lookups.
 
-If your device is on a version supported by `bad_query` rather than this repository's `worse_query` build, use **[Bad Poster / Worse Poster][BadPosterGitHub]** instead.
+- Keep Worse Poster open while detection is running.
+- Open the app's **Logs** tab to watch progress.
+- The log reports scan progress, elapsed time, and scan speed as it runs.
+- A large inode count can mean a longer scan. This does not necessarily mean the app is frozen.
+- Avoid repeatedly starting new scans while one is already in progress.
 
-The upstream [`bad_query` compatibility information][badQueryGitHub] currently lists:
+When detection completes, the app should report that the PosterBoard app hash was found. If it fails, save or copy the logs before asking for help; the final diagnostic lines are especially useful.
 
-- **iOS 26.0–26.6.1**
-- **iOS 27.0 beta 4**
+## Applying wallpapers
 
-Bad Poster has its own on-device detection workflow for supported `bad_query` versions, so a computer is not required for that detection path. Follow the Bad Poster repository's current instructions and compatibility notes.
+Browse or import a compatible wallpaper, then use the app's normal apply flow. Wallpaper descriptors and iOS behavior can vary, so a wallpaper that applies successfully may still need the device's wallpaper/collection UI refreshed before it appears as expected.
 
-> **Important:** The ranges overlap on iOS 26.0–26.6.1. Those versions are listed by both exploit projects; this repository is the `worse_query` implementation, while Bad Poster is the alternative for users following the `bad_query` workflow. iOS 27.0 beta 4 is a specific beta build, not the iOS 27.0.1 public release.
+Worse Poster includes an optional **Respring** link in Settings. It opens the community respring page in Safari only after you choose it. This uses a WebKit/SpringBoard crash technique rather than a normal Apple-supported respring API; it is not guaranteed to behave like a clean respring and could instead cause Safari or SpringBoard to crash or the device to restart. Save your work first. You do not need to respring to run detection.
 
-### Other iOS versions / legacy workflow
+## Signing and App Group
 
-If your exact build is not listed as supported by either exploit, do not assume on-device detection will work. The older workflow may require a computer to obtain the PosterBoard App Hash/UUID:
+The installed app needs the App Group authorized by its signing profile. The source entitlement is `group.catmelonllc.Pocket-Poster-Worse-Query`. Some signing workflows append the Apple Team ID to a custom App Group identifier; at runtime, Worse Poster reads the signed entitlement and uses the provisioned identifier.
 
-1. Download [Nugget][NuggetGitHub] on a computer and connect your phone.
-2. Open the **Settings** page in Nugget and choose **Pocket Poster Helper**.
-3. In Pocket Poster, open **Settings** and tap **Detect**.
+A paid Apple Developer membership is not inherently required for this integration when using a compatible signer that successfully provisions the App Group. Free Apple Account signing still has Apple's normal app limits and short provisioning lifetime. If the installed build does not contain an authorized App Group, the app will report that the entitlement or container is unavailable; changing the source identifier alone cannot grant that permission.
 
-Compatibility of the legacy workflow depends on the iOS version and device. Check the project's current issues and documentation if your version is not listed above.
+## Build
 
-Community-made wallpapers can be found on the [official Cowabun.ga site][CowabungaWallpapersPage]. Join the [Cowabunga Discord Server][CowabungaDiscord] for additional help.
+GitHub Actions builds Debug and Release configurations on macOS. A successful build on `main` packages an unsigned IPA and publishes it as a GitHub pre-release. Pull-request builds validate compilation but do not publish the public IPA.
 
-## worse_query integration
+## Credits and upstream work
 
-The PosterBoard descriptor write path uses the `worse_query` sandbox-extension API instead of the legacy `.Trash` symlink write path. The upstream Objective-C implementation and separate `pathleak` helper are included under `Pocket Poster/Controllers/WorseQuery`.
+Worse Poster is based on [Pocket Poster by LeminLimez](https://github.com/leminlimez/Pocket-Poster). Credit for the original app, exploit research, and supporting work belongs to the original authors and contributors:
 
-**App Group signing:** the installed app must have the Pocket Poster App Group authorized by its signing profile. The source entitlement uses `group.catmelonllc.Pocket-Poster-Worse-Query`. Some signing workflows, including SideStore's free-account provisioning flow, may append the Apple Team ID to a custom App Group identifier. At runtime, Pocket Poster reads its signed App Group entitlement and uses the exact provisioned identifier rather than assuming the unsuffixed source value.
+- [LeminLimez / Pocket Poster](https://github.com/leminlimez/Pocket-Poster) — original application
+- [forcequitOS / worse_query](https://github.com/forcequitOS/worse_query) — sandbox escape
+- [Nathan](https://github.com/verygenericname) and [DuyKhanhTran](https://github.com/khanhduytran0) — exploit research credited by the upstream project
+- [SerStars](https://github.com/SerStars) — original website
+- [Cowabunga wallpaper collection](https://cowabun.ga/wallpapers) — community wallpapers
 
-You do **not** need a paid Apple Developer Program membership solely for this integration when using a compatible signer such as SideStore that successfully provisions the App Group for your free Apple account. SideStore free-account signing still has Apple's normal limits and short provisioning/refresh lifetime. If the installed build does not contain an authorized App Group, the app will report that the entitlement or container is unavailable; changing the identifier in source code alone cannot grant that permission.
-
-GitHub Actions builds the app, packages the unsigned IPA, and publishes it as a GitHub pre-release when a build on `main` succeeds. CarPlay continues to use the existing symlink implementation and is not changed by this integration.
-
-## Credits
-
-- Translations crowdsourced using [POEditor][POEditorJoin]. Thank you everyone who assisted in the translation effort!
-- [PosterRestore][PosterRestoreDiscord] for their help with PosterBoard
-- [dootskyre][dootskyreX] for the fallback shortcut
-- [Nathan][NathanGitHub] and [DuyKhanhTran][DuyKhanhTranGitHub] for the exploit
-- [SerStars][SerStarsX] for creating the website
-- [forcequitOS][worseQueryGitHub] for `worse_query`
-
-[CowabungaWallpapersPage]: https://cowabun.ga/wallpapers
-[NuggetGitHub]: https://github.com/leminlimez/Nugget
-[CowabungaDiscord]: https://discord.gg/cowabunga
-[PosterRestoreDiscord]: https://discord.gg/gWtzTVhMvh
-[POEditorJoin]: https://poeditor.com/join/project/MPZOsunwVj
-[dootskyreX]: https://x.com/dootskyre
-[NathanGitHub]: https://github.com/verygenericname
-[DuyKhanhTranGitHub]: https://github.com/khanhduytran0
-[SerStarsX]: https://x.com/SerStars
-[worseQueryGitHub]: https://github.com/forcequitOS/worse_query
-[badQueryGitHub]: https://github.com/forcequitOS/bad_query
-[BadPosterGitHub]: https://github.com/nxtcoreee3/Worse-Poster
+This project is community-maintained and is not affiliated with Apple. Please retain upstream attribution and consult the upstream projects for exploit details and compatibility updates.
