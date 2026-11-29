@@ -5,7 +5,7 @@
 <div align="center">
   <h1><b>Worse Poster</b></h1>
   <p><i>Apply custom PosterBoard wallpapers on supported iOS versions using worse_query</i></p>
-  <a href="https://github.com/catmelonllc/worse_poster/releases" target="_blank">
+  <a href="https://github.com/catmelonllc/Worse_Poster/releases" target="_blank">
    <img src="https://raw.githubusercontent.com/CelloSerenity/altdirect/refs/heads/main/assets/png/Download_White.png" width="150">
   </a>
 </div>
@@ -16,12 +16,21 @@ Worse Poster is a community-maintained build of [Pocket Poster](https://github.c
 
 ## Download and install
 
-1. Open the [Worse Poster Releases page](https://github.com/catmelonllc/worse_poster/releases).
+1. Open the [Worse Poster Releases page](https://github.com/catmelonllc/Worse_Poster/releases).
 2. Download the latest `Worse-Poster-unsigned.ipa`.
 3. Sideload it with a compatible signer such as **SideStore**. The IPA is an unsigned build package; SideStore signs and provisions it for your Apple Account.
 4. Open **Worse Poster** and use **Settings → Detect On-Device** if the app hash has not already been detected.
 
 Use the IPA from this repository, not the original Pocket Poster release. Builds from pull requests are for testing; the Releases page contains main-branch builds.
+
+## Add Worse Poster to SideStore
+
+You can add the official Worse Poster source once and receive new main-branch builds through SideStore:
+
+- [Add Worse Poster to SideStore](sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcatmelonllc%2FWorse_Poster%2Fsidestore-source%2Fsidestore-source.json)
+- Source JSON: [sidestore-source.json](https://raw.githubusercontent.com/catmelonllc/Worse_Poster/sidestore-source/sidestore-source.json)
+
+The source is maintained automatically by GitHub Actions whenever a main-branch build is published. Each release receives a unique app version so SideStore can detect it as an update. The source's download URL points directly to that release's unsigned IPA.
 
 ## Compatibility
 
@@ -48,7 +57,7 @@ When detection completes, the app should report that the PosterBoard app hash wa
 
 Browse or import a compatible wallpaper, then use the app's normal apply flow. Wallpaper descriptors and iOS behavior can vary, so a wallpaper that applies successfully may still need the device's wallpaper/collection UI refreshed before it appears as expected.
 
-Worse Poster includes an optional **Respring** link in Settings. It opens the community respring page in Safari only after you choose it. This uses a WebKit/SpringBoard crash technique rather than a normal Apple-supported respring API; it is not guaranteed to behave like a clean respring and could instead cause Safari or SpringBoard to crash or the device to restart. Save your work first. You do not need to respring to run detection.
+Worse Poster includes an optional **Respring** action on the home screen. It uses the WebKit-based resource-exhaustion method adapted from [Erosion](https://github.com/jailbreakdotparty/Erosion), originally developed by neonmodder123 and implemented in Swift by skadz108. It is not an Apple-supported respring API and may instead crash Worse Poster, SpringBoard, or restart the device. The app asks for confirmation twice before starting. Save your work first; respringing is optional.
 
 ## Signing and App Group
 
@@ -69,5 +78,6 @@ Worse Poster is based on [Pocket Poster by LeminLimez](https://github.com/leminl
 - [Nathan](https://github.com/verygenericname) and [DuyKhanhTran](https://github.com/khanhduytran0) — exploit research credited by the upstream project
 - [SerStars](https://github.com/SerStars) — original website
 - [Cowabunga wallpaper collection](https://cowabun.ga/wallpapers) — community wallpapers
+- [jailbreakdotparty / Erosion](https://github.com/jailbreakdotparty/Erosion) — WebKit respring method; original method by neonmodder123, Swift implementation by skadz108
 
 This project is community-maintained and is not affiliated with Apple. Please retain upstream attribution and consult the upstream projects for exploit details and compatibility updates.
