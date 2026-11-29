@@ -27,6 +27,7 @@
 #include <sys/fsgetpath.h>
 #include <sys/mount.h>
 #include <errno.h>
+#include <stdlib.h>
 
 // This is just a rewrite of bad_query_list to return an NSString array and run faster
 // The way this works is literally just brute-forcing inodes and doing fsgetpath until it gets a matching path, lol.
