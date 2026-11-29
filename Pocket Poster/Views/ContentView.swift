@@ -26,12 +26,13 @@ struct ContentView: View {
     @State var showTendiesImporter: Bool = false
     @State var hideResetHelp: Bool = true
     @State private var showingRespringWarning = false
+    @State private var showingRespringRunner = false
     
     var body: some View {
         NavigationStack {
             List {
                 Section {} header: {
-                    Label("Version \(Bundle.main.releaseVersionNumber ?? "UNKNOWN") (\(Int(buildNumber) != 0 ? "Beta \(buildNumber)" : NSLocalizedString("Release", comment:"")))", systemImage: "info.circle.fill")
+                    Label("Version \(Bundle.main.releaseVersionNumber ?? "UNKNOWN") (\(Int(buildNumber) != 0 ? "Build \(buildNumber)" : NSLocalizedString("Release", comment:"")))", systemImage: "info.circle.fill")
                         .font(.caption)
                 }
                 
@@ -127,15 +128,16 @@ struct ContentView: View {
                                 Label("Respring", systemImage: "arrow.clockwise")
                             }
                             .buttonStyle(TintedButton(color: .gray, fullwidth: true))
-                            .alert("Open community respring page?", isPresented: $showingRespringWarning) {
-                                Button("Open in Safari") {
-                                    if let url = URL(string: "https://jailbreak.party/respring.html") {
-                                        UIApplication.shared.open(url)
-                                    }
+                            .alert("Run Erosion respring?", isPresented: $showingRespringWarning) {
+                                Button("Continue", role: .destructive) {
+                                    showingRespringRunner = true
                                 }
                                 Button("Cancel", role: .cancel) {}
                             } message: {
-                                Text("This page uses a WebKit/SpringBoard crash technique to attempt a respring. It is not an Apple-supported respring API and may instead crash Safari or SpringBoard, or restart your device. Save your work before continuing. This step is optional.")
+                                Text("This uses Erosion's WebKit-based resource-exhaustion technique to attempt to restart SpringBoard. It is not an Apple-supported respring API. It may instead crash Worse Poster, SpringBoard, or restart your device. Save your work first. You will be asked once more before it starts.")
+                            }
+                            .sheet(isPresented: $showingRespringRunner) {
+                                ErosionRespringConfirmationView()
                             }
                         }
                         .listRowInsets(EdgeInsets())

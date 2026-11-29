@@ -43,6 +43,7 @@ struct SettingsView: View {
                         }
                         .foregroundStyle(.green)
                         .disabled(checkingForHash)
+                        .buttonStyle(TintedButton(color: .green))
                     }
                 }
             } header: {
@@ -64,7 +65,8 @@ struct SettingsView: View {
                 }) {
                     Label("Replay Tutorial", systemImage: "questionmark.circle")
                 }
-                
+                .buttonStyle(TintedButton(color: .blue))
+
                 Button(action: {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     do {
@@ -79,7 +81,8 @@ struct SettingsView: View {
                     Label("Clear App Cache", systemImage: "trash.circle")
                 }
                 .foregroundStyle(.red)
-                
+                .buttonStyle(TintedButton(color: .red))
+
                 Button(action: {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     UserDefaults.standard.set(nil, forKey: "ActiveCarPlayWallpapers")
@@ -90,6 +93,7 @@ struct SettingsView: View {
                     Label("Reset CarPlay Applied Wallpapers", systemImage: "trash.circle")
                 }
                 .foregroundStyle(.red)
+                .buttonStyle(TintedButton(color: .red))
             } header: {
                 Label("Actions", systemImage: "gear")
             }
@@ -109,6 +113,11 @@ struct SettingsView: View {
                 if let nURL = URL(string: "https://github.com/leminlimez/Nugget") {
                     Link(destination: nURL) {
                         Label("Nugget GitHub", image: "github.fill")
+                    }
+                }
+                if let erosionURL = URL(string: "https://github.com/jailbreakdotparty/Erosion") {
+                    Link(destination: erosionURL) {
+                        Label("Erosion Respring Method", systemImage: "arrow.up.right.square")
                     }
                 }
             } header: {
