@@ -62,7 +62,6 @@ struct ErosionRespringView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.isScrollEnabled = false
-        webView.isUserInteractionEnabled = false
         webView.loadHTMLString(erosionRespringDocument, baseURL: nil)
         return webView
     }
