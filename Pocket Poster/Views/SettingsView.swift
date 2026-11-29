@@ -104,7 +104,7 @@ struct SettingsView: View {
                     Label("Open Respring Page in Safari", systemImage: "arrow.clockwise")
                 }
                 .alert("Open community respring page?", isPresented: $showingRespringWarning) {
-                    Button("Open in Safari", role: .destructive) {
+                    Button("Open in Safari") {
                         if let url = URL(string: "https://jailbreak.party/respring.html") {
                             UIApplication.shared.open(url)
                         }
