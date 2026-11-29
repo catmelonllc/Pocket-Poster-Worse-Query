@@ -43,10 +43,11 @@ struct ContentView: View {
                     }) {
                         Label("Select Tendies", systemImage: "document.circle")
                     }
-                    .buttonStyle(TintedButton(color: .green, fullwidth: true))
+                    .buttonStyle(TintedButton(color: .green, fullwidth: true, minHeight: 50)) 
                 }
                 .listRowInsets(EdgeInsets())
-                .padding(7)
+                .padding(.horizontal, 2)
+                .padding(.vertical, 5)
                 
                 if !pbManager.selectedTendies.isEmpty {
                     Section {
@@ -98,7 +99,7 @@ struct ContentView: View {
                                 }) {
                                     Label("Apply", systemImage: "checkmark.circle")
                                 }
-                                .buttonStyle(TintedButton(color: .blue, fullwidth: true))
+                                .buttonStyle(TintedButton(color: .blue, fullwidth: true, minHeight: 50)) 
                             }
                             Button(action: {
                                 if #available(iOS 18.0, *) {
@@ -119,7 +120,7 @@ struct ContentView: View {
                             }) {
                                 Label("Reset Collections", systemImage: "arrow.clockwise.circle")
                             }
-                            .buttonStyle(TintedButton(color: .red, fullwidth: true))
+                            .buttonStyle(TintedButton(color: .red, fullwidth: true, minHeight: 50)) 
 
                             Button(action: {
                                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -127,21 +128,20 @@ struct ContentView: View {
                             }) {
                                 Label("Respring", systemImage: "arrow.clockwise")
                             }
-                            .buttonStyle(TintedButton(color: .gray, fullwidth: true))
+                            .buttonStyle(TintedButton(color: .gray, fullwidth: true, minHeight: 50)) 
                             .alert("Run Erosion respring?", isPresented: $showingRespringWarning) {
-                                Button("Continue", role: .destructive) {
+                                Button("Start Respring", role: .destructive) {
+                                    // Start the in-app WKWebView directly after the single confirmation.
                                     showingRespringRunner = true
                                 }
                                 Button("Cancel", role: .cancel) {}
                             } message: {
-                                Text("This uses Erosion's WebKit-based resource-exhaustion technique to attempt to restart SpringBoard. It is not an Apple-supported respring API. It may instead crash Worse Poster, SpringBoard, or restart your device. Save your work first. You will be asked once more before it starts.")
-                            }
-                            .sheet(isPresented: $showingRespringRunner) {
-                                ErosionRespringConfirmationView()
+                                Text("This runs Erosion's in-app WebKit respring technique. It is not an Apple-supported API and may fail, close Worse Poster, crash SpringBoard, or restart the device. Save your work first.")
                             }
                         }
                         .listRowInsets(EdgeInsets())
-                        .padding(7)
+                        .padding(.horizontal, 2)
+                        .padding(.vertical, 5)
                     }
                 } header: {
                     Label("Actions", systemImage: "hammer")
@@ -185,6 +185,15 @@ struct ContentView: View {
                 .opacity(hideResetHelp ? 0.0 : 1.0)
                 .transition(.opacity)
                 .animation(.easeOut(duration: 0.5), value: hideResetHelp)
+        }
+        .overlay {
+            if showingRespringRunner {
+                ErosionRespringView()
+                    .brightness(-1.0)
+                    .ignoresSafeArea()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .zIndex(1000)
+            }
         }
     }
     
