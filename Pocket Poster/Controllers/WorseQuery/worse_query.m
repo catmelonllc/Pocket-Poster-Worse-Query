@@ -218,13 +218,11 @@ int64_t worse_query(NSString *target, NSString *group, bool alt_flags, bool crea
     int cacheLock = -1;
     if (liveContainer) {
         caches = wq_group_caches_path(group, alt_flags);
-        if (!caches || !wq_begin_livecontainer_cache_swap(caches, target, &savedCaches, &cacheLock)) return -4;
+        if (!caches) return -4;
     } else {
         NSURL *groupRoot = [files containerURLForSecurityApplicationGroupIdentifier: group];
         if (!groupRoot) return -1;
         caches = [[groupRoot URLByAppendingPathComponent: @"Library/Caches"] path];
-        [files removeItemAtPath: caches error: nil];
-        if ([files createSymbolicLinkAtPath: caches withDestinationPath: target error: nil] == false) return -4;
     }
 
     // Resolve functions
@@ -264,11 +262,20 @@ int64_t worse_query(NSString *target, NSString *group, bool alt_flags, bool crea
         query_set_flags(query, 0x0000008000000000ULL);
     }
     
-    // Set up symlink
-    [files removeItemAtPath: caches error: nil];
-    if ([files createSymbolicLinkAtPath: caches withDestinationPath: target error: nil] == false) {
-        dlclose(mgr);
-        return -4; // Failed to create symlink
+    // Set up the symlink only after all required functions and the query exist.
+    if (liveContainer) {
+        if (!wq_begin_livecontainer_cache_swap(caches, target, &savedCaches, &cacheLock)) {
+            query_free(query);
+            dlclose(mgr);
+            return -4;
+        }
+    } else {
+        [files removeItemAtPath: caches error: nil];
+        if ([files createSymbolicLinkAtPath: caches withDestinationPath: target error: nil] == false) {
+            query_free(query);
+            dlclose(mgr);
+            return -4;
+        }
     }
     
     // Send our query over
