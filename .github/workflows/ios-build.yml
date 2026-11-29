@@ -71,18 +71,18 @@ jobs:
 
           mkdir -p "$PACKAGE_DIR/Payload"
           ditto "$APP_PATH" "$PACKAGE_DIR/Payload/Pocket Poster.app"
-          (cd "$PACKAGE_DIR" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa" Payload)
+          (cd "$PACKAGE_DIR" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/Worse-Poster-unsigned.ipa" Payload)
 
-          test -s "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa"
-          unzip -l "$GITHUB_WORKSPACE/Pocket-Poster-unsigned.ipa" | grep -F "Payload/Pocket Poster.app/Info.plist"
+          test -s "$GITHUB_WORKSPACE/Worse-Poster-unsigned.ipa"
+          unzip -l "$GITHUB_WORKSPACE/Worse-Poster-unsigned.ipa" | grep -F "Payload/Pocket Poster.app/Info.plist"
 
       - name: Publish GitHub pre-release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Pocket Poster test build ${{ github.run_number }}
+          name: Worse Poster build ${{ github.run_number }}
           prerelease: true
           draft: false
           generate_release_notes: true
-          files: Pocket-Poster-unsigned.ipa
+          files: Worse-Poster-unsigned.ipa
