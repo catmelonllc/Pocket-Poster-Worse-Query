@@ -29,7 +29,14 @@
 #import <Foundation/Foundation.h>
 
 typedef void (^PathleakProgressHandler)(uint64_t scanned, uint64_t total);
+typedef void (^PathleakDiagnosticHandler)(NSString *message);
 
-NSArray<NSString *> *pathleak(NSString *filter, uint64_t max_inode, PathleakProgressHandler progress);
+NSArray<NSString *> *pathleak(
+    NSString *filter,
+    NSString *baselinePath,
+    uint64_t max_inode,
+    PathleakProgressHandler progress,
+    PathleakDiagnosticHandler diagnostic
+);
 
 #endif /* pathleak_h */
