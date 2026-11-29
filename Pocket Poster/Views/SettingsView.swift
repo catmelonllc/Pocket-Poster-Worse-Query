@@ -14,6 +14,7 @@ struct SettingsView: View {
     @AppStorage("ignoreDurationLimit") var ignoreDurationLimit: Bool = false
     
     @State var checkingForHash: Bool = false
+    @State private var showingRespringWarning = false
     @State var hashCheckTask: Task<Void, any Error>? = nil
     
     var body: some View {
@@ -94,6 +95,28 @@ struct SettingsView: View {
                 Label("Actions", systemImage: "gear")
             }
             
+            // MARK: Respring
+            Section {
+                Button(action: {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    showingRespringWarning = true
+                }) {
+                    Label("Open Respring Page in Safari", systemImage: "arrow.clockwise")
+                }
+                .alert("Open community respring page?", isPresented: $showingRespringWarning) {
+                    Button("Open in Safari", role: .destructive) {
+                        if let url = URL(string: "https://jailbreak.party/respring.html") {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This page uses a WebKit/SpringBoard crash technique to attempt a respring. It is not an Apple-supported respring API and may instead crash Safari or SpringBoard, or restart your device. Save your work before continuing. This step is optional.")
+                }
+            } header: {
+                Label("Respring", systemImage: "arrow.clockwise")
+            }
+
             // MARK: Links
             Section {
                 if let scURL = URL(string: PosterBoardManager.ShortcutURL) {
@@ -117,7 +140,7 @@ struct SettingsView: View {
             
             // MARK: Socials
             Section {
-                Link(destination: URL(string: "https://github.com/leminlimez/Pocket-Poster")!) {
+                Link(destination: URL(string: "https://github.com/catmelonllc/worse_poster")!) {
                     Label("View on GitHub", image: "github.fill")
                 }
                 Link(destination: URL(string: "https://discord.gg/MN8JgqSAqT")!) {
