@@ -62,62 +62,10 @@ struct ErosionRespringView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.isScrollEnabled = false
+        webView.isUserInteractionEnabled = false
         webView.loadHTMLString(erosionRespringDocument, baseURL: nil)
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {}
-}
-
-/// A deliberate two-step launch so the resource-intensive method cannot start accidentally.
-struct ErosionRespringConfirmationView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var isRunning = false
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if isRunning {
-                    ErosionRespringView()
-                        .ignoresSafeArea()
-                } else {
-                    VStack(spacing: 18) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 42))
-                            .foregroundStyle(.orange)
-
-                        Text("Erosion Respring")
-                            .font(.title2.bold())
-
-                        Text("This runs the WebKit method adapted from Erosion. It deliberately creates heavy rendering and memory pressure in an attempt to restart SpringBoard. It can fail, close Worse Poster, crash SpringBoard, or restart the device. There is no guarantee of a clean respring.")
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
-
-                        Button(role: .destructive) {
-                            isRunning = true
-                        } label: {
-                            Label("Start Respring", systemImage: "arrow.clockwise")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        Button("Cancel") {
-                            dismiss()
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                    .padding(24)
-                }
-            }
-            .navigationTitle(isRunning ? "Respringing…" : "Confirm Respring")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if !isRunning {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Close") { dismiss() }
-                    }
-                }
-            }
-        }
-    }
 }
