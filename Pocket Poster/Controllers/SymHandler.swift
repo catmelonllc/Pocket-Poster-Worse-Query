@@ -299,6 +299,9 @@ class SymHandler {
     static func detectPosterBoardAppHash() throws -> String {
         DiagnosticLogStore.log("Starting PosterBoard app hash detection.")
         DiagnosticLogStore.log("Device OS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        // Validate the App Group before starting the potentially long inode scan.
+        let appGroup = try resolvedWorseQueryAppGroup()
+        let alternateFlags = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
         let files = FileManager.default
         let baselineURL = files.temporaryDirectory.appendingPathComponent(".wq-baseline-\(UUID().uuidString)")
         try "worse_query".write(to: baselineURL, atomically: true, encoding: .utf8)
@@ -342,8 +345,6 @@ class SymHandler {
             throw WorseQueryError.noCandidateContainers
         }
 
-        let appGroup = try resolvedWorseQueryAppGroup()
-        let alternateFlags = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
         var consumedAtLeastOneExtension = false
         var candidateIndex = 0
         for candidate in candidates {
