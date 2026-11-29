@@ -26,6 +26,7 @@
 #import "pathleak.h"
 #include <sys/fsgetpath.h>
 #include <sys/mount.h>
+#include <errno.h>
 
 // This is just a rewrite of bad_query_list to return an NSString array and run faster
 // The way this works is literally just brute-forcing inodes and doing fsgetpath until it gets a matching path, lol.
@@ -105,7 +106,7 @@ NSArray<NSString *> *pathleak(
         ssize_t n = fsgetpath(buffer, sizeof(buffer), &fsid, inode);
         if (n <= 0) continue;
         fsgetpathSuccesses++;
-        buffer[sizeof(buffer) - 1] = '\\0';
+        buffer[(n < (ssize_t)sizeof(buffer)) ? n : (ssize_t)sizeof(buffer) - 1] = '\0';
 
         if (sampleCount < 5 && diagnostic) {
             diagnostic([NSString stringWithFormat:@"fsgetpath sample %lu (inode %llu): %s",
