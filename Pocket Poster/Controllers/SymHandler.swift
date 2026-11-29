@@ -242,6 +242,7 @@ class SymHandler {
         case appGroupContainerUnavailable(String)
         case extensionDenied(Int64)
         case pathEnumerationFailed
+        case noCandidateContainers
         case posterBoardNotFound
 
         var errorDescription: String? {
@@ -256,6 +257,8 @@ class SymHandler {
                 return "worse_query could not access a container (error \(code)). Check the App Group entitlement and provisioning profile."
             case .pathEnumerationFailed:
                 return "pathleak could not enumerate application containers."
+            case .noCandidateContainers:
+                return "pathleak completed, but found no application-container paths. Check the filesystem and path-filter diagnostics."
             case .posterBoardNotFound:
                 return "The PosterBoard app container was not found."
             }
@@ -295,6 +298,7 @@ class SymHandler {
         DiagnosticLogStore.log("Starting pathleak scan: 1...\(baselineInfo.st_ino) inode values; progress logged every 5,000,000.")
         guard let candidates = pathleak(
             "/var/mobile/Containers/Data/Application",
+            baselineURL.path,
             baselineInfo.st_ino,
             { scanned, total in
                 let elapsed = Date().timeIntervalSince(scanStartedAt)
@@ -306,6 +310,9 @@ class SymHandler {
                         scanned, total, percent, elapsed, rate
                     )
                 )
+            },
+            { message in
+                DiagnosticLogStore.log("pathleak diagnostic: \\(message)")
             }
         ) else {
             DiagnosticLogStore.log("pathleak returned nil after %.1fs.".replacingOccurrences(of: "%.1f", with: String(format: "%.1f", Date().timeIntervalSince(scanStartedAt))))
@@ -313,6 +320,10 @@ class SymHandler {
         }
         DiagnosticLogStore.log("pathleak finished in \(String(format: "%.1f", Date().timeIntervalSince(scanStartedAt)))s.")
         DiagnosticLogStore.log("pathleak returned \(candidates.count) candidate container(s).")
+        guard !candidates.isEmpty else {
+            DiagnosticLogStore.log("No candidate containers were found; worse_query was not called.")
+            throw WorseQueryError.noCandidateContainers
+        }
 
         let appGroup = try resolvedWorseQueryAppGroup()
         var consumedAtLeastOneExtension = false
