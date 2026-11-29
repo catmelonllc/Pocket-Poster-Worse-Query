@@ -9,33 +9,94 @@ import SwiftUI
 import UIKit
 
 struct RootView: View {
+    private enum Tab: Hashable {
+        case home
+        case videos
+        case carPlay
+        case explore
+        case logs
+    }
+
+    @State private var selectedTab: Tab = .home
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             ContentView()
-                .tabItem {
-                    Label("Home", systemImage: "house")
-                }
+                .tag(Tab.home)
             VideoView()
-                .tabItem {
-                    Label("Videos", systemImage: "camera")
-                }
+                .tag(Tab.videos)
             if CarPlayManager.supportsCarPlay() {
                 CarPlayView()
-                    .tabItem {
-                        Label("CarPlay", systemImage: "car")
-                    }
+                    .tag(Tab.carPlay)
             }
             ExploreView()
-                .tabItem {
-                    Label("Explore", systemImage: "safari")
-                }
+                .tag(Tab.explore)
             DiagnosticLogsView()
-                .tabItem {
-                    Label("Logs", systemImage: "doc.text.magnifyingglass")
-                }
+                .tag(Tab.logs)
         }
-        // Give every standard app button the shared adaptive Liquid Glass treatment.
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 4) {
+                tabButton(.home, title: "Home", systemImage: "house")
+                tabButton(.videos, title: "Videos", systemImage: "camera")
+                if CarPlayManager.supportsCarPlay() {
+                    tabButton(.carPlay, title: "CarPlay", systemImage: "car")
+                }
+                tabButton(.explore, title: "Explore", systemImage: "safari")
+                tabButton(.logs, title: "Logs", systemImage: "doc.text.magnifyingglass")
+            }
+            .padding(7)
+            .background {
+                #if compiler(>=6.2)
+                if #available(iOS 26.0, *) {
+                    Capsule()
+                        .fill(.clear)
+                        .glassEffect(.regular, in: Capsule())
+                } else {
+                    Capsule().fill(.ultraThinMaterial)
+                }
+                #else
+                Capsule().fill(.ultraThinMaterial)
+                #endif
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(.white.opacity(0.12), lineWidth: 0.8)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+            .padding(.bottom, 4)
+        }
+        // Give standard app buttons the shared adaptive Liquid Glass treatment.
         .buttonStyle(TintedButton(color: .blue))
+    }
+
+    private func tabButton(_ tab: Tab, title: String, systemImage: String) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                selectedTab = tab
+            }
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 17, weight: selectedTab == tab ? .semibold : .regular))
+                Text(title)
+                    .font(.system(size: 10, weight: selectedTab == tab ? .semibold : .medium))
+            }
+            .foregroundStyle(selectedTab == tab ? Color.blue : Color.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background {
+                if selectedTab == tab {
+                    Capsule()
+                        .fill(Color.blue.opacity(0.13))
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
     }
 }
 
