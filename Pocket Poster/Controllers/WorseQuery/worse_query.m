@@ -70,7 +70,7 @@ static NSString *wq_group_caches_path(NSString *group, bool alt_flags) {
     typedef void (*set_ids_fn)(void *, xpc_object_t);
     typedef void *(*result_fn)(void *);
     typedef void (*free_fn)(void *);
-    typedef const char *(*get_path_fn)(void *);
+    typedef char *(*copy_token_fn)(void *);
     create_fn create = (create_fn)dlsym(mgr, "container_query_create");
     set_u64_fn set_class = (set_u64_fn)dlsym(mgr, "container_query_set_class");
     set_ids_fn set_groups = (set_ids_fn)dlsym(mgr, "container_query_set_group_identifiers");
@@ -78,9 +78,9 @@ static NSString *wq_group_caches_path(NSString *group, bool alt_flags) {
     set_u64_fn set_part = (set_u64_fn)dlsym(mgr, "container_query_operation_set_part");
     result_fn get_result = (result_fn)dlsym(mgr, "container_query_get_single_result");
     free_fn free_query = (free_fn)dlsym(mgr, "container_query_free");
-    get_path_fn get_path = (get_path_fn)dlsym(mgr, "container_object_get_path");
+    copy_token_fn copy_token = (copy_token_fn)dlsym(mgr, "container_copy_sandbox_token");
     NSString *path = nil;
-    if (create && set_class && set_groups && set_flags && set_part && get_result && free_query && get_path) {
+    if (create && set_class && set_groups && set_flags && set_part && get_result && free_query && copy_token) {
         void *query = create();
         if (query) {
             set_class(query, 7);
@@ -88,8 +88,13 @@ static NSString *wq_group_caches_path(NSString *group, bool alt_flags) {
             set_part(query, 3);
             set_flags(query, alt_flags ? 0x0000000800000000ULL : 0x0000008000000000ULL);
             void *result = get_result(query);
-            const char *raw_path = result ? get_path(result) : NULL;
-            if (raw_path && raw_path[0]) path = [NSString stringWithUTF8String:raw_path];
+            char *token = result ? copy_token(result) : NULL;
+            if (token) {
+                NSString *token_text = [NSString stringWithUTF8String:token];
+                NSRange last_separator = [token_text rangeOfString:@";" options:NSBackwardsSearch];
+                if (last_separator.location != NSNotFound) path = [token_text substringFromIndex:NSMaxRange(last_separator)];
+                free(token);
+            }
             free_query(query);
         }
     }
@@ -98,7 +103,7 @@ static NSString *wq_group_caches_path(NSString *group, bool alt_flags) {
     NSString *group_root = canonical.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
     if (![canonical hasSuffix:@"/Library/Caches"] ||
         ![group_root.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Shared/AppGroup"]) return nil;
-    return path;
+    return canonical;
 }
 
 // LiveContainer guest entitlements are not process entitlements. Read the
