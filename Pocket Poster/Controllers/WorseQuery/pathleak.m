@@ -27,6 +27,7 @@
 #include <sys/fsgetpath.h>
 #include <sys/mount.h>
 #include <errno.h>
+#include <stdlib.h>
 
 // This is just a rewrite of bad_query_list to return an NSString array and run faster
 // The way this works is literally just brute-forcing inodes and doing fsgetpath until it gets a matching path, lol.
@@ -79,9 +80,22 @@ NSArray<NSString *> *pathleak(
         return [NSArray array];
     }
     
+    // fsgetpath returns canonical paths on iOS (for example,
+    // /private/var/mobile/...), while Foundation may hand us the symlinked
+    // spelling (/var/mobile/...). Resolve the filter directory before
+    // comparing prefixes so equivalent paths are not all rejected.
     char prefix[PATH_MAX];
-    if (![dir getFileSystemRepresentation: prefix maxLength: sizeof(prefix)]) return nil;
+    if (realpath(dir.fileSystemRepresentation, prefix) == NULL) {
+        if (diagnostic) diagnostic([NSString stringWithFormat:
+            @"realpath failed for target directory '%@' (errno %d).",
+            dir, errno]);
+        return nil;
+    }
     size_t prefix_length = strlen(prefix);
+    if (diagnostic) {
+        diagnostic([NSString stringWithFormat:
+            @"Path filter: requested='%@', canonical='%s'.", dir, prefix]);
+    }
     if (prefix_length == 1 && prefix[0] == '/') prefix_length = 0;
     
     NSFileManager *files = [NSFileManager defaultManager];
