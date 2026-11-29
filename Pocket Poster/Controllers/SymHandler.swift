@@ -284,8 +284,9 @@ class SymHandler {
     static func withWorseQueryAccess<T>(to targetURL: URL, operation: (URL) throws -> T) throws -> T {
         DiagnosticLogStore.log("Requesting worse_query access for: \(targetURL.path)")
         let appGroup = try resolvedWorseQueryAppGroup()
-        // iOS 27.x uses the standard flags; alternate flags are only for iOS 26.x App Group paths.
-        let handle = worse_query(targetURL.path, appGroup, false, false)
+        // iOS 26.x App Group queries require the alternate container-manager flags.
+        let alternateFlags = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
+        let handle = worse_query(targetURL.path, appGroup, alternateFlags, false)
         guard handle >= 0 else {
             DiagnosticLogStore.log("worse_query access denied with result \(handle).")
             throw WorseQueryError.extensionDenied(handle)
@@ -342,11 +343,12 @@ class SymHandler {
         }
 
         let appGroup = try resolvedWorseQueryAppGroup()
+        let alternateFlags = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
         var consumedAtLeastOneExtension = false
         var candidateIndex = 0
         for candidate in candidates {
             candidateIndex += 1
-            let handle = worse_query(candidate, appGroup, false, false)
+            let handle = worse_query(candidate, appGroup, alternateFlags, false)
             guard handle >= 0 else {
                 DiagnosticLogStore.log("Candidate \(candidateIndex)/\(candidates.count): worse_query denied access (\(handle)).")
                 continue
