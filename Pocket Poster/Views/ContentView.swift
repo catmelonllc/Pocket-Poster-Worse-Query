@@ -147,6 +147,8 @@ struct ContentView: View {
                     Label("Actions", systemImage: "hammer")
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .navigationTitle("Worse Poster")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
