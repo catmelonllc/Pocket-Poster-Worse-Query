@@ -114,6 +114,7 @@ NSArray<NSString *> *pathleak(
             sampleCount++;
         }
 
+        if ((size_t)n <= prefix_length) continue;
         if (strncmp(buffer, prefix, prefix_length) != 0) continue;
         prefixMatches++;
         if (buffer[prefix_length] != '/') continue;
