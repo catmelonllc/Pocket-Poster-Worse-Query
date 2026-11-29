@@ -25,8 +25,7 @@ struct ContentView: View {
     
     @State var showTendiesImporter: Bool = false
     @State var hideResetHelp: Bool = true
-    @State private var showingRespringWarning = false
-    @State private var showingRespringRunner = false
+    @Binding var showingRespringRunner: Bool
     
     var body: some View {
         NavigationStack {
@@ -124,20 +123,11 @@ struct ContentView: View {
 
                             Button(action: {
                                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                                showingRespringWarning = true
+                                showingRespringRunner = true
                             }) {
                                 Label("Respring", systemImage: "arrow.clockwise")
                             }
-                            .buttonStyle(TintedButton(color: .gray, fullwidth: true, minHeight: 50)) 
-                            .alert("Run Erosion respring?", isPresented: $showingRespringWarning) {
-                                Button("Start Respring", role: .destructive) {
-                                    // Start the in-app WKWebView directly after the single confirmation.
-                                    showingRespringRunner = true
-                                }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text("This runs Erosion's in-app WebKit respring technique. It is not an Apple-supported API and may fail, close Worse Poster, crash SpringBoard, or restart the device. Save your work first.")
-                            }
+                            .buttonStyle(TintedButton(color: .gray, fullwidth: true, minHeight: 50))
                         }
                         .listRowInsets(EdgeInsets())
                         .padding(.horizontal, 2)
@@ -186,15 +176,6 @@ struct ContentView: View {
                 .transition(.opacity)
                 .animation(.easeOut(duration: 0.5), value: hideResetHelp)
         }
-        .overlay {
-            if showingRespringRunner {
-                ErosionRespringView()
-                    .brightness(-1.0)
-                    .ignoresSafeArea()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .zIndex(1000)
-            }
-        }
     }
     
     func delete(at offsets: IndexSet) {
@@ -210,7 +191,8 @@ struct ContentView: View {
         })
     }
     
-    init() {
+    init(showingRespringRunner: Binding<Bool> = .constant(false)) {
+        self._showingRespringRunner = showingRespringRunner
         // Fix file picker
         let fixMethod = class_getInstanceMethod(UIDocumentPickerViewController.self, #selector(UIDocumentPickerViewController.fix_init(forOpeningContentTypes:asCopy:)))!
         let origMethod = class_getInstanceMethod(UIDocumentPickerViewController.self, #selector(UIDocumentPickerViewController.init(forOpeningContentTypes:asCopy:)))!
