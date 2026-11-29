@@ -142,6 +142,7 @@ struct SettingsView: View {
             // MARK: Credits
             Section {
                 LinkCell(imageName: "person.crop.circle.fill", url: "https://github.com/catmelonllc", title: "catmelonllc", contribution: "Worse Poster Developer & Maintainer", systemImage: true, circle: true)
+                LinkCell(imageName: "person.crop.circle", url: "https://github.com/forcequitOS", title: "forcequit", contribution: "worse_query Exploit Author", systemImage: true, circle: true)
                 LinkCell(imageName: "leminlimez", url: "https://github.com/leminlimez", title: "LeminLimez", contribution: NSLocalizedString("Main Developer", comment: "leminlimez's contribution"), circle: true)
                 LinkCell(imageName: "serstars", url: "https://github.com/SerStars", title: "SerStars", contribution: NSLocalizedString("Website Designer", comment: ""), circle: true)
                 LinkCell(imageName: "Nathan", url: "https://github.com/verygenericname", title: "Nathan", contribution: NSLocalizedString("Exploit", comment: ""), circle: true)
