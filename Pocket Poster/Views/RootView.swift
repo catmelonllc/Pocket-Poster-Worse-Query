@@ -34,7 +34,8 @@ struct RootView: View {
             DiagnosticLogsView()
                 .tag(Tab.logs)
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))\n        .toolbar(.hidden, for: .tabBar)
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: 4) {
                 tabButton(.home, title: "Home", systemImage: "house")
@@ -68,7 +69,8 @@ struct RootView: View {
             .padding(.bottom, 4)
         }
         // Give standard app buttons the shared adaptive Liquid Glass treatment.
-        .buttonStyle(TintedButton(color: .blue))\n        .toggleStyle(LiquidGlassToggleStyle())
+        .buttonStyle(TintedButton(color: .blue))
+        .toggleStyle(LiquidGlassToggleStyle())
     }
 
     private func tabButton(_ tab: Tab, title: String, systemImage: String) -> some View {
