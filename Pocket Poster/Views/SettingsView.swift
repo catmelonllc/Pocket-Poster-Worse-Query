@@ -93,6 +93,7 @@ struct SettingsView: View {
                     Label("Reset CarPlay Applied Wallpapers", systemImage: "trash.circle")
                 }
                 .foregroundStyle(.red)
+                .buttonStyle(TintedButton(color: .red))
             } header: {
                 Label("Actions", systemImage: "gear")
             }
