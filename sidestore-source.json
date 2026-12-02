@@ -11,11 +11,11 @@
       "iconURL": "https://raw.githubusercontent.com/catmelonllc/Worse_Poster/main/Pocket%20Poster/Assets.xcassets/AppIcon.appiconset/pocket_poster.png",
       "versions": [
         {
-          "version": "3.0.64",
-          "date": "2026-11-29",
-          "downloadURL": "https://github.com/catmelonllc/Worse_Poster/releases/download/build-64/Worse-Poster-unsigned.ipa",
-          "size": 13956710,
-          "localizedDescription": "Worse Poster build 64. Published automatically from the main branch."
+          "version": "3.0.67",
+          "date": "2026-12-02",
+          "downloadURL": "https://github.com/catmelonllc/Worse_Poster/releases/download/build-67/Worse-Poster-unsigned.ipa",
+          "size": 13971314,
+          "localizedDescription": "Worse Poster build 67. Published automatically from the main branch."
         }
       ]
     }
