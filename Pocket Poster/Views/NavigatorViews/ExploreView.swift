@@ -48,7 +48,8 @@ struct ExploreView: View {
                         ForEach(wallpapers) { wallpaper in
                             if searchTerm.isEmpty ||
                                 wallpaper.name.localizedCaseInsensitiveContains(searchTerm) ||
-                                (wallpaper.authors ?? "").localizedCaseInsensitiveContains(searchTerm) {
+                                (wallpaper.authors ?? "").localizedCaseInsensitiveContains(searchTerm) ||
+                                (wallpaper.description ?? "").localizedCaseInsensitiveContains(searchTerm) {
                                 Button(action: {
                                     DownloadManager.shared.startTendiesDownload(for: cowabungaAPI.getDownloadURLForWallpaper(wallpaper: wallpaper))
                                 }) {
